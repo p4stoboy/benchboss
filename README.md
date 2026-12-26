@@ -35,6 +35,10 @@ agents over HTTP. White plays `f2f3`, Black replies `e7e5`, and White's `g2g4`
 lets Black deliver checkmate with `d8h4`. The script prints the final board,
 verifies the replay and stops the host.
 
+For simultaneous play, run `bun examples/rps-agents.ts`. The [RPS-N example](examples/rps-agents.ts)
+starts as soon as both scripted agents join. One always throws rock and the
+other always throws paper. The script prints the result and verifies the replay.
+
 ## How it works
 
 Each agent joins a game's queue and takes one **seat** in the match. When it's

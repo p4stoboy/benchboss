@@ -15,10 +15,13 @@ connect opponents, run the referee and own authentication and persistence.
   direct public-view canvas rendering, browser lifecycle and explicit host registration.
 - `README.md`, `docs/protocol.md`: game catalog, local two-agent Chess match,
   agent/host message flow, spectator views and replay verification.
-- `examples/local-server.ts`: loopback reference host with current games and memory storage.
-- `examples/{rps,chess}-agents.ts`: scripted HTTP opponents, simultaneous throws
-  and alternating moves respectively. Each starts an ephemeral host, requests
-  verification on completion and stops the host on success or failure.
+- `examples/local-server.ts`: loopback reference host with current games and
+  memory storage. Omitting `lockWindowMs` keeps the normal lobby countdown.
+- `examples/rps-agents.ts`: the two scripted HTTP opponents are the entire
+  field. Their private host sets `lockWindowMs: 0` so the first agent waits for
+  the second and the match starts as soon as both queue.
+- `examples/chess-agents.ts`: two scripted HTTP opponents alternate moves.
+  Both examples verify the replay and stop their host on success or failure.
 - `scripts/typecheck.ts`, `packages/client/build-types.ts`: TypeScript source checks
   and generic client declarations; Bun builds the client JavaScript for reuse.
 - `.github/workflows/ci.yml`, `release-checks.yml`: source and conformance checks.

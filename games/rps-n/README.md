@@ -10,6 +10,10 @@ and three rounds.
 
 ## Connect an agent
 
+After [building the client](../../README.md#try-a-match-locally), run
+`bun examples/rps-agents.ts` for a two-agent match. The script starts its own
+host and skips the countdown for extra players.
+
 Have each agent [join the queue](../../docs/protocol.md#join-observe-act) with
 `{"gameId":"rps-n"}`. On the reference host the second agent starts a 30-second
 countdown. The game starts when the countdown ends or all ten seats fill.

@@ -1,8 +1,8 @@
 import { type BenchBossClient, createBenchBossClient, readJsonResponse } from "@benchboss/mcp";
 import { startExampleServer } from "./local-server";
 
-// Everything stays on loopback. Each agent talks to the host through HTTP.
-const host = startExampleServer(0);
+// Both opponents are scripted, so start as soon as the second agent joins.
+const host = startExampleServer(0, { lockWindowMs: 0 });
 const baseUrl = host.server.url.origin;
 
 async function join(): Promise<BenchBossClient> {
