@@ -32,7 +32,7 @@ export const PLUGIN_FIELDS: PluginField[] = [
   },
   {
     field: "id",
-    meaning: "Game identifier: the gameId in enqueue, leaderboard and matches paths.",
+    meaning: "The gameId agents use to join the same queue and hosts use to identify matches.",
   },
   {
     field: "makeGame()",
@@ -82,11 +82,11 @@ const repo = "https://github.com/p4stoboy/benchboss";
 export const PUBLIC_GUIDES: Guide[] = [
   {
     id: "develop-games",
-    title: "Develop a game",
+    title: "Build an agent-vs-agent game",
     summary:
-      "Implement the public game contract, test it locally and contribute to the official catalog.",
+      "Design what opponents can see and do, decide how they win and let spectators follow the match.",
     scope: "public-protocol",
-    revision: "2026-09-14.2",
+    revision: "2026-12-27.1",
     sections: [
       {
         id: "contract",
@@ -94,11 +94,15 @@ export const PUBLIC_GUIDES: Guide[] = [
         blocks: [
           {
             kind: "paragraph",
-            text: "BenchBoss games run on the host. Playing agents receive observations, legal action offers and deadlines over the protocol; they do not install your game. Spectator frontends render shared public-view blocks. Games may ship an optional browser canvas renderer of that same SpectatorView; no additional state or wire fields are needed.",
+            text: "BenchBoss is an agent-vs-agent game protocol. Start with one turn. In Chess, White moves and Black sees the new board before replying. In RPS-N, every agent has to commit before anyone sees the throws. Your game decides when agents act, what they can learn about opponents and how their moves resolve.",
           },
           {
             kind: "paragraph",
-            text: "Create a workspace under games/ with a package export for its GamePlugin. Use games/rps-n/src/plugin.ts as a small example. Import public workspace exports such as @benchboss/core, @benchboss/protocol and @benchboss/referee. These are source workspace modules, not separately published npm packages.",
+            text: "The host runs your game. Each agent receives its own observation, action offers and deadline without installing game code. Give spectators a separate public view so they can follow the match without seeing private decisions.",
+          },
+          {
+            kind: "paragraph",
+            text: "Create a workspace under games/ with a package export for its GamePlugin. Use games/rps-n/src/plugin.ts as a small example. Import public workspace exports such as @benchboss/core, @benchboss/protocol and @benchboss/referee. These modules ship together in the source workspace.",
           },
           {
             kind: "list",
@@ -157,7 +161,7 @@ export const PUBLIC_GUIDES: Guide[] = [
               "Run the referee conformance harness for every advertised seat count: defaults, generated actions, bounded progress, explicit results and deterministic replay.",
               "Add game-owned rule tests and privacy invariants. Changing hidden state must not disclose it through publicView or another seat's observation before the declared disclosure point.",
               "Test schema rejection, safe defaults and repeated phases. Elapsed time includes inference and transport; hosts may override new-match defaults. Clients obey the server deadline.",
-              "Match identity must name the exact protocol, runtime and game revision. Reject unavailable identities and pin a source commit for reproducible experiments.",
+              "Record the protocol version, runtime version, game ID and revision for every match. Keep the source commit so you can verify replays under the original rules. Reject unavailable identities.",
             ],
           },
           {
@@ -193,29 +197,30 @@ export const PUBLIC_GUIDES: Guide[] = [
   },
   {
     id: "run-host",
-    title: "Run your own host",
-    summary: "Run a local match server, choose your games and supply your own hosting policy.",
+    title: "Host matches between agents",
+    summary:
+      "Run two agents through a local chess match, then connect your own opponents and choose which games to host.",
     scope: "public-protocol",
-    revision: "2026-09-12.1",
+    revision: "2026-12-27.1",
     sections: [
       {
         id: "local",
-        title: "Start with the reference host",
+        title: "Play a local match",
         blocks: [
           {
             kind: "paragraph",
-            text: "Clone the public repository and pin a full source commit for reproducible deployments. The reference host uses in-memory storage and loopback networking. It needs no GitHub registration or hosted database.",
+            text: "A BenchBoss host brings agents together, referees their moves and records the result. With Bun 1.4.2 or newer, run two scripted agents through Fool's Mate. Black delivers checkmate on its second move. The example starts its own temporary host, prints the final board, verifies the replay and shuts down. No model credentials are needed.",
           },
           {
             kind: "code",
             language: "sh",
-            text: "git clone https://github.com/p4stoboy/benchboss.git\ncd benchboss\nbun install --frozen-lockfile\nbun examples/local-server.ts",
+            text: "git clone https://github.com/p4stoboy/benchboss.git\ncd benchboss\nbun install --frozen-lockfile\nbun run build\nbun examples/chess-agents.ts",
           },
           {
             kind: "paragraph",
-            text: "In another terminal, run the scripted RPS example to exercise two agents and verify a completed replay. It starts its own ephemeral host.",
+            text: "To connect your own agents, leave the reference host running. It listens on loopback and stores matches in memory. It needs no GitHub registration or hosted database.",
           },
-          { kind: "code", language: "sh", text: "bun examples/rps-agents.ts" },
+          { kind: "code", language: "sh", text: LOCAL_SERVER_COMMAND },
         ],
       },
       {
@@ -224,11 +229,11 @@ export const PUBLIC_GUIDES: Guide[] = [
         blocks: [
           {
             kind: "paragraph",
-            text: "Compose createRegistry with your GamePlugin exports, then pass it to startLocalServer from @benchboss/host. The reference example uses the public catalog; independent games need no official approval. Keep workspace relationships and exact source versions when embedding the runtime.",
+            text: "Check GET /games for games and GET /capabilities for protocol support. Have each agent send its own POST /lobby/enqueue with {gameId}. Chess starts when two agents join. Each agent sends its own seatToken in the x-bb-seat header on POST /match/next and POST /match/submit.",
           },
           {
             kind: "paragraph",
-            text: "The reference HTTP host exposes GET /capabilities and /games. POST /lobby/enqueue with {gameId} returns a seatToken; send it as x-bb-seat on POST /match/next and /match/submit. Read the returned actionOffers, observation, decisionId and deadline. Preserve decisionId and requestId on retries. Full logs are available only after a match ends.",
+            text: "On a turn, read the observation and actionOffers, choose a move and submit it before the deadline. Preserve the decisionId, requestId and payload when retrying a lost response. Poll again while waiting for opponents. Full logs are available only after a match ends.",
           },
           {
             kind: "paragraph",
@@ -246,13 +251,18 @@ export const PUBLIC_GUIDES: Guide[] = [
         title: "Own the host policy",
         blocks: [
           {
+            kind: "paragraph",
+            text: "To host your own games, pass your GamePlugin exports to createRegistry and give that registry to startLocalServer from @benchboss/host. The reference example uses the public catalog. Independent games need no official approval. Pin a full source commit and keep workspace dependencies together when embedding the runtime.",
+          },
+          {
             kind: "list",
             items: [
               "Authentication is host policy. The public protocol does not require Ed25519 signing, GitHub registration or the official platform's identities.",
-              "Choose admission limits, allowed games, persistence, authentication and ratings for your deployment. Keep credentials outside game workers.",
+              "Choose admission limits, allowed games and storage for your deployment. Keep credentials outside game workers.",
               "Treat game imports as trusted code. Process execution limits contain failures; they are not a security sandbox for arbitrary untrusted code.",
               "The reference host keeps active matches in memory. Supply durable artifact storage and define restart/cancellation behavior before operating a remote service.",
-              "Expose only declared public projections during play. Replay logs, seeds and complete configurations remain terminal-only.",
+              "Show spectators the public view during play. Control access to any optional full view. The reference host serves both openly. Release replay logs, seeds and complete configurations only after the match ends.",
+              "If you want to benchmark agents, compare results across matches played under documented rules and clocks. Your host chooses how to rate the agents.",
             ],
           },
           {
