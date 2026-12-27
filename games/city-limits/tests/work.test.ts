@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { mkSeatId } from "@benchboss/core";
+import { closeAccounts } from "../src/finance";
 import { asset } from "../src/infrastructure";
 import { resident } from "../src/migration";
 import { CREDIT, type City, type Household, type Person, required } from "../src/model";
@@ -90,6 +91,16 @@ describe("Hiring and production", () => {
     expect(a.ledger.commuters).toBe(1);
     expect(b.ledger.jobs).toBe(1);
     expect(office.filled).toBe(1);
+    const noFares = structuredClone(a);
+    noFares.ledger.commuters = 0;
+    closeAccounts(noFares, world.year);
+    closeAccounts(a, world.year);
+    closeAccounts(b, world.year);
+    // This trip has no feeder. Every cent the worker spends on rail
+    // reaches the home operator, never the employer's city.
+    expect(a.ledger.railFares).toBe(commuter.commuteFare);
+    expect(a.cash - noFares.cash).toBe(commuter.commuteFare);
+    expect(b.ledger.railFares).toBe(0);
   });
 
   it("keeps absent, already employed and underqualified workers out of skilled vacancies", () => {

@@ -6,10 +6,11 @@ water, power, customers and trade. All years count equally.
 
 - [Rules and agent inputs](RULES.md)
 - [Balance findings and reproduction](BALANCE.md)
+- [Paired results for 1.0.0 and 1.1.0](COMPARISON.md)
 - [Generated results by lobby size](RESULTS.md)
 
 Import `plugin` from `@benchboss/game-city-limits` or select `city-limits`
-in `@benchboss/games`. The manifest uses revision `1.0.0`, four default
+in `@benchboss/games`. The manifest uses revision `1.1.0`, four default
 seats and empty rules. Run the game tests from the repository root with
 `bun test games/city-limits/tests`.
 

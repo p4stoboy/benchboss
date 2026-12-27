@@ -1,5 +1,7 @@
 import type { Asset, Ward, World } from "./model";
 
+export const RAIL_FARE = 100;
+
 // These seats last one operating year. Each passenger consumes every leg of a
 // recurring round trip, including any shared terminal bottlenecks.
 function append<T>(table: Record<number, T[]>, key: number, item: T) {
@@ -9,6 +11,11 @@ function append<T>(table: Record<number, T[]>, key: number, item: T) {
 }
 interface Seats {
   remaining: number;
+  reserve: number;
+  condition: number;
+}
+function quota(capacity: number, condition: number): Seats {
+  return { remaining: capacity, reserve: Math.floor(capacity / 10), condition };
 }
 interface Edge {
   id: string;
@@ -77,6 +84,19 @@ export function book(trip: Trip) {
   return true;
 }
 
+// Check immediately after a successful booking. The final seats on a busy
+// route still deliver the service but have no slack to absorb disruptions.
+// A local walk has no quotas. Each rail trip uses the line and both stations.
+export function qualifies(trip: Trip): boolean {
+  if (trip.time > 25) return false;
+  for (const leg of trip.legs) {
+    for (const q of leg.seats) {
+      if (q.condition < 75 || q.remaining < q.reserve) return false;
+    }
+  }
+  return true;
+}
+
 // A readiness projection starts with post-commute seats and has no right to
 // collect actual fares, produce traffic, or consume live passenger capacity.
 export function copyRoutes(routes: Routes): Routes {
@@ -88,7 +108,8 @@ export function copyRoutes(routes: Routes): Routes {
       // Every local leg has a single directional quota shared across paths.
       const legs = trip.legs.map(({ id, to, minutes, fare, seats: [quota] }) => {
         const key = `${to}/${id}`;
-        const copied = seats[key] ?? { remaining: quota?.remaining ?? 0 };
+        if (!quota) throw Error("Missing local capacity");
+        const copied = seats[key] ?? { ...quota };
         seats[key] = copied;
         return { id, to, minutes, fare, regional: false, seats: [copied] };
       });
@@ -142,8 +163,8 @@ export function routes(world: World): Routes {
     for (const a of city.assets) {
       if (a.kind === "station" && a.slots > 0) {
         terminal[`${city.id}/${a.id}`] = {
-          depart: { remaining: a.slots },
-          arrive: { remaining: a.slots },
+          depart: quota(a.slots, a.condition),
+          arrive: quota(a.slots, a.condition),
           ward: a.ward,
         };
         continue;
@@ -164,7 +185,7 @@ export function routes(world: World): Routes {
           minutes,
           fare,
           regional: false,
-          seats: [{ remaining: capacity }],
+          seats: [quota(capacity, a.condition)],
           origin: walking ? undefined : city.wards[ward],
           link: a,
         });
@@ -183,10 +204,14 @@ export function routes(world: World): Routes {
       append(graph, node(city.id, start.ward), {
         id: a.id,
         to: node(a.partner, end.ward),
-        minutes: 20,
-        fare: 200,
+        minutes: 15,
+        fare: RAIL_FARE,
         regional: true,
-        seats: [{ remaining: Math.min(a.slots, other.slots) }, start.depart, end.arrive],
+        seats: [
+          quota(Math.min(a.slots, other.slots), Math.min(a.condition, other.condition)),
+          start.depart,
+          end.arrive,
+        ],
         origin: city.wards[start.ward],
         link: a,
       });

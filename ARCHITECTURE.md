@@ -253,9 +253,10 @@ States and semantics:
   deterministic quotation, aggregate observations and public score tables.
   `src/checkpoint.ts` stores persistent household and person fields between
   turns. The referee restores a private copy before applying any plan.
-  `src/{resolve,finance,infrastructure,transport,work,services,population}.ts`
+  `src/{resolve,finance,infrastructure,transport,work,services,population,migration}.ts`
   settle five fiscal, operating and demographic years per plan. `sim/` runs
   scripted century matches with rotated starting positions outside the host.
+  `sim/compare.ts` pairs verified runs by scenario, seed, ordered lineup and seat.
 - `games/rps-n/src/`: simultaneous throws, aggregate points, manifest and public view.
 - `games/spy/src/`: roles, intelligence, public statements, teams, votes, missions,
   assassination, manifest and public view; rule tables support 5/7/9 seats.
@@ -296,7 +297,14 @@ States and semantics:
   exact weighted totals over 100 years, sharing equal places. Only settled
   aggregates and orders are projected. Resident records and future randomness
   stay outside live views.
-- Catalog revisions are `1.0.0` for RPS, Spy, City Limits and Chess and `3.3.0` for Battle
+- City Limits scores a timely, reliable primary journey once per resident.
+  Growth scales serviced residents by essential service coverage and recurring
+  cost coverage. Rents react to accessible serviced vacancies. Recent moves
+  raise the cost of another voluntary move without restricting the flow.
+  Rail links open a shared labour market after local hiring. Each actual
+  commuter pays one rail fare to their home city (`ledger.railFares`, annual
+  cents, starting at zero). Freight awards depend on shipped units.
+- Catalog revisions are `1.1.0` for City Limits, `1.0.0` for RPS, Spy and Chess and `3.3.0` for Battle
   Royale. RPS supports 2–10 seats; Spy supports 5/7/9; Chess supports 2; Battle
   Royale supports 2–30 (default 4). Each game has one implementation; unavailable
   revisions fail, so records made under an earlier revision render from their

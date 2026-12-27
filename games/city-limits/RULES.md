@@ -106,8 +106,10 @@ shares can change without consuming orders.
 4. Private employers need orders, power, nonnegative expected margin and a
    qualified worker. Prior spending, recent hires, population, building
    completions and exports influence demand. Wages respond to vacancies.
-   Match one job per worker locally, then across wards, then between rail
-   partners. Reserve complete journeys of at most 45 minutes each way.
+   Fill home-ward jobs first. For other wards and active rail partners,
+   match workers by qualification tier, then pay after home tax and fares,
+   then shorter travel time. Each worker holds at most one job. Reserve
+   complete journeys of at most 45 minutes each way.
    Charge income tax at residence and employer levies at work.
 5. Allocate actual care, school, healthcare, emergency response, training
    and recreation. Fill locals before trading spare capacity. Unmet care
@@ -115,13 +117,23 @@ shares can change without consuming orders.
    affect survival. Traffic, industry and gas dispatch affect exposure.
 6. Settle wages, fares, property tax, benefits, private spending, wear and
    municipal receipts. The six-credit annual grant arrives at closing.
-   Market rents rise below 5% vacancy and fall above 12%. Supported rent
-   is capped at 30% of income and 200 cents.
+   Market rents rise by 25 cents below 5% vacancy and fall by 25 above
+   12%, bounded to 150–700 cents. Count occupied homes plus spare market
+   homes with water, sewer and power. Hold rent where no market home has
+   utilities or no job or clinic is reachable locally or by an operating
+   route. Supported rent is capped at 30% of income and 200 cents.
 7. Resolve deaths, births, ageing, skills, retirement and households.
    Housing, childcare and disposable income influence births. Existing
    households can move directly between any two cities once every year.
    A move needs an acceptable serviced vacancy. Rail and treaties are
-   unnecessary. Local rehousing precedes direct moves, then outside entry.
+   unnecessary. In the destination comparison, subtract 12 points for
+   moving and an extra 6, 4 or 2 in the first three years after moving
+   home. Founding residents start without this surcharge. Unhoused or
+   unserviced households pay only eight points. Staying loses the larger
+   of rent stress (10 points) or the share of eligible workers without a
+   job (up to 12 points, rounded). Apply a separate 20-point deduction
+   for homelessness. Even consecutive moves are allowed. Local rehousing
+   precedes direct moves, then outside entry.
    No migration rate cap applies. Keep the outside population as a number
    starting at 1,000 per mayor. Add 200 per mayor every tenth year including
    year 100. Roll incoming people only after a home is reserved. Direct
@@ -130,14 +142,21 @@ shares can change without consuming orders.
 
 ## Shared markets
 
-Two active partner cities at most. Each pact needs reciprocal orders and
-lasts five operating years beginning next year. A rail pact connects existing
-stations. A care pact names `clinic` or `school`, uses its own shuttle and
+Two active partner cities at most. Each pact needs reciprocal orders,
+costs each signatory one credit and lasts five operating years beginning
+next year. A station costs three credits to build. Each station and active
+rail endpoint costs half a credit per year at standard pay. Both stations
+and the line must have capacity. A rail leg takes 15 minutes and costs
+100 cents. The commuter's home city receives that fare in annual revenue.
+A care pact names `clinic` or `school`, uses its own shuttle and
 can import 40 places per direction at a quarter credit per ten started.
 Unmatched bids release cash after settlement. Grid trade costs one credit per
 40 power, up to three whole blocks. Export bids compete for one award per
 two cities rounded down. Throughput depends on actual factory hires and
-reachable freight. Ties that cannot fit leave the contested awards unused.
+reachable freight. The best factory and yard pair ships up to the smaller
+of hires and available freight slots. The external buyer pays five credits
+per 160 units shipped, prorated down to cents. Ties that cannot fit leave
+the contested awards unused.
 
 ## Score
 
@@ -152,16 +171,36 @@ livelihoods ages 18–64. An empty opening city earns zero that year.
 | Livelihoods | 10 | Pay after tax and commute of at least 800 cents |
 | Healthcare | 9 | Treatment received |
 | Education | 9 | Pupil served |
-| Mobility | 8 | Completed work or service trip, including a local walk |
+| Mobility | 8 | Timely, reliable primary journey |
 | Safety | 7 | Both fire and patrol coverage |
 | Utilities | 7 | Housed with power, water and sewer access |
 | Culture | 5 | Recreation received |
 | Environment | 5 | Ward within air and noise limits |
-| Growth | 6 | Housed and supplied people above 2,500, full credit at 4,000 |
+| Growth | 6 | Serviced population scaled by service and fiscal coverage |
 | Finances | 9 | Recurring receipts covering obligations plus 10% |
 | Life expectancy | 5 | Common life-table estimate, scaled from 70 to 85 years |
 | Sustainability | 5 | Five-year workforce replacement and projected school and elder care |
 | Retention | 5 | Surviving opening residents who stayed |
+
+**Mobility** counts one primary journey per resident. Under sixes need
+childcare, pupils need school, working-age residents need a job, working-age
+carers absent from the labour market need a clinic and seniors need elder
+care. Local walks and dedicated care shuttles qualify. For other journeys
+the booking must take at most 25 minutes each way. Every leg and terminal
+must have at least 75% condition and retain 10% of its opening directional
+seats, rounded down, immediately after booking. Slower or crowded trips
+still deliver the job or service. Failed trips score zero. Leisure and
+training cannot substitute for a missed primary journey.
+
+**Growth** counts opening residents whose homes have power, water and
+sewer access. Earn up to 25% of the rating linearly for the first
+2,500 residents and the other 75% for the next 750. Multiply by the fraction of
+healthcare, public safety and pupil places delivered across the city,
+then by the share of annual obligations covered by recurring revenue.
+Zero obligations count as covered. Neither surplus revenue nor an
+oversupply of one service can compensate for a shortage elsewhere.
+Newcomers begin contributing next year. Each year counts equally, so a
+brief population spike adds little.
 
 Sum annual ratings times weights over all 100 years. Divide by 1,000,000
 for the score out of 100. Exact ties share placement. Public standings use

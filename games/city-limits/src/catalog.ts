@@ -110,7 +110,7 @@ export const CATALOG: Record<string, Definition> = {
   bus: work("transport", 3, 1, 120, { target: "route" }),
   metro: work("transport", 8, 2, 320, { target: "route", delay: 2, requires: "Transit" }),
   cycleway: work("transport", 3, 0, 60, { target: "route" }),
-  station: work("transport", 5, 1, 120, { requires: "Transit" }),
+  station: work("transport", 3, 0.5, 120, { requires: "Transit" }),
   childcare: work("health", 3, 1, 80),
   elder_care: work("health", 5, 1, 120),
   clinic: work("health", 4, 1, 120),
@@ -150,12 +150,12 @@ export const CATALOG: Record<string, Definition> = {
 
   power_order: instruction("trade", "utilities", "city", 3, { annual: true, capacity: 120 }),
   power_offer: instruction("trade", "utilities", "city", 0, { annual: true, capacity: 120 }),
-  rail_pact: instruction("trade", "transport", "partner", 4, {
+  rail_pact: instruction("trade", "transport", "partner", 1, {
     delay: 1,
     capacity: 120,
-    upkeep: 1,
+    upkeep: 0.5,
   }),
-  care_pact: instruction("trade", "health", "care", 2, { delay: 1, capacity: 40 }),
+  care_pact: instruction("trade", "health", "care", 1, { delay: 1, capacity: 40 }),
   export_bid: instruction("trade", "economy", "city", 1, { annual: true }),
 
   study: instruction("study", "education", "topic", 0, { delay: 1 }),

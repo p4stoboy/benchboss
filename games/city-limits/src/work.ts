@@ -11,7 +11,7 @@ import {
   required,
   split,
 } from "./model";
-import { type Routes, type Trip, book, journey } from "./transport";
+import { type Routes, type Trip, book, journey, qualifies } from "./transport";
 
 const employers = {
   shops: { skill: 0, base: 1000, price: 1400 },
@@ -146,7 +146,10 @@ interface Applicant {
 // Pre-index by the trip and qualification tier. All candidates for a tier
 // see the best still affordable route, after earlier trips have been booked.
 function match(world: World, routes: Routes, applicants: Applicant[], jobs: Workplace[]) {
-  for (let pass = 0; pass < 3; pass++) {
+  // A home-ward job still comes first. After that, compare reachable jobs
+  // in all other wards and rail partners in one market. Sharing the same
+  // shuffle preserves hiring order when a pact exists but has no live route.
+  for (let pass = 0; pass < 2; pass++) {
     for (let skill = 2; skill >= 0; skill--) {
       const vacancies = jobs.filter((j) => j.skill === skill && j.asset.filled < j.asset.posts);
       if (!vacancies.length) continue;
@@ -155,7 +158,7 @@ function match(world: World, routes: Routes, applicants: Applicant[], jobs: Work
           vacancies.filter((v) => {
             if (v.city.id !== c.id)
               return (
-                pass === 2 &&
+                pass === 1 &&
                 c.pacts.some(
                   (p) =>
                     p.kind === "rail_pact" &&
@@ -168,7 +171,6 @@ function match(world: World, routes: Routes, applicants: Applicant[], jobs: Work
           }),
         ),
       );
-      if (pass === 2 && !options.some((from) => from.some((group) => group.length))) continue;
       for (const { city, ward, person } of shuffle(applicants, world, 50 + pass * 3 + skill)) {
         if (person.job >= 0 || person.skill < skill) continue;
         let best: Workplace | undefined;
@@ -197,7 +199,7 @@ function match(world: World, routes: Routes, applicants: Applicant[], jobs: Work
         person.wage = asset.wage;
         person.commuteFare = trip?.fare ?? 0;
         person.fare += person.commuteFare;
-        person.mobile = true;
+        person.mobile = !trip || qualifies(trip);
         asset.filled++;
         if (
           best.apprentices > 0 &&
@@ -250,7 +252,7 @@ function settleEmployers(city: City, jobs: Workplace[]) {
 }
 
 function exportMarket(world: World) {
-  const bids: { city: City; origin: number; units: number; road: boolean }[] = [];
+  const bids: { city: City; origin: number; units: number; yard: Asset }[] = [];
   for (const city of world.cities) {
     city.wins = 0;
     if (!city.active.some((o) => o.id === "export_bid")) continue;
@@ -258,7 +260,7 @@ function exportMarket(world: World) {
     const yards = city.assets.filter((a) => a.kind === "freight_yard" && a.slots > 0).sort(byId);
     let origin = -1;
     let units = 0;
-    let road = false;
+    let yard: Asset | undefined;
     for (const f of factories)
       for (const y of yards) {
         if (Math.abs(f.ward - y.ward) === 2) continue;
@@ -266,18 +268,23 @@ function exportMarket(world: World) {
         if (offered <= units) continue;
         units = offered;
         origin = f.ward;
-        road = f.ward !== y.ward;
+        yard = y;
       }
-    if (units > 0) bids.push({ city, origin, units, road });
+    if (yard) bids.push({ city, origin, units, yard });
   }
   bids.sort((a, b) => b.units - a.units);
   const cap = Math.floor(world.cities.length / 2);
   const cutoff = bids[cap]?.units ?? 0;
-  for (const { city, origin, units, road } of bids) {
+  for (const { city, origin, units, yard } of bids) {
     if (units <= cutoff) break;
     city.wins = 1;
-    city.ledger.awards += 3 * CREDIT;
-    if (road) required(city.wards[origin]).traffic += Math.ceil(units / 10);
+    // A single external contract ships existing output. The buyer pays
+    // pro rata for the freight handled, without a second sale or payroll.
+    yard.used = units;
+    city.ledger.awards += Math.floor(
+      (units * 5 * CREDIT) / required(CATALOG.freight_yard).capacity,
+    );
+    if (origin !== yard.ward) required(city.wards[origin]).traffic += Math.ceil(units / 10);
   }
 }
 

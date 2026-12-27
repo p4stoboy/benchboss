@@ -163,6 +163,7 @@ export interface Ledger {
   obligations: number;
   jobs: number;
   commuters: number;
+  railFares: number;
   power: number;
   demand: number;
   water: number;

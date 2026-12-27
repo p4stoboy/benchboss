@@ -218,6 +218,22 @@ function measures(w: Sample) {
   return { counts, demand };
 }
 
+// Headcount only earns credit while the city supplies residents and can
+// support their services. Empty seats and unconnected homes add nothing.
+export function growthRating(
+  supplied: number,
+  fulfilled: number,
+  requested: number,
+  recurring: number,
+  obligations: number,
+): number {
+  const base = rate(supplied, 2500);
+  const expansion = rate(Math.max(0, supplied - 2500), 750);
+  const service = rate(fulfilled, requested);
+  const funding = obligations ? rate(recurring, obligations) : 10000;
+  return Math.floor(((base + 3 * expansion) * service * funding) / (4 * 10000 ** 2));
+}
+
 function profile(city: City) {
   const samples = city.wards.map(sample);
   for (const h of city.households) {
@@ -280,9 +296,11 @@ function profile(city: City) {
     ),
   );
   const supplied = samples.reduce((n, s) => n + s.utilities, 0);
+  const fulfilled = samples.reduce((n, s) => n + s.treated + s.safe + s.educated, 0);
+  const requested = samples.reduce((n, s) => n + 2 * s.residents + s.pupils, 0);
   const expectancy = Math.floor(wards.reduce((n, w) => n + w.table.expectancy, 0) / 4);
   ratings.push(
-    rate(Math.max(0, supplied - 2500), 1500),
+    growthRating(supplied, fulfilled, requested, l.recurring, l.obligations),
     rate(l.recurring, Math.ceil((l.obligations * 11) / 10)),
     rate(Math.max(0, expectancy - 7000), 1500),
   );

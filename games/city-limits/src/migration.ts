@@ -301,6 +301,18 @@ function admit(world: World, s: Stock) {
   world.pool -= members.length;
 }
 
+// A ward with no destination of its own can still supply usable homes via
+// an operating route. This is a location check, not an extra trip booking.
+function hasAccess(s: Stock, stocks: Stock[], routes: Routes) {
+  return (
+    s.ward.accessible ||
+    stocks.some(
+      (dest) =>
+        dest.ward.accessible && reach(routes, s.city.id, s.ward.id, dest.city.id, dest.ward.id),
+    )
+  );
+}
+
 function arrivals(world: World, stocks: Stock[], routes: Routes) {
   if (world.year % 10 === 0) world.pool += 200 * world.cities.length;
   if (!world.pool) return;
@@ -312,12 +324,7 @@ function arrivals(world: World, stocks: Stock[], routes: Routes) {
     const places = s.supported + (s.marketRent * 100 <= 35 * ordinary ? s.market : 0);
     const weight = Math.min(100, (s.quality[9] ?? 50) + s.welcome) - 49;
     if (!places || weight <= 0) continue;
-    const access = stocks.some(
-      (dest) =>
-        dest.ward.accessible &&
-        (dest === s || reach(routes, s.city.id, s.ward.id, dest.city.id, dest.ward.id)),
-    );
-    if (!access) continue;
+    if (!hasAccess(s, stocks, routes)) continue;
     tickets.push({ s, places, weight });
     total += places * weight;
   }
@@ -350,7 +357,8 @@ function application(h: Household, source: Stock): Move | undefined {
   let worker = false;
   let skill = 0;
   let adult = false;
-  let unemployed = false;
+  let unemployed = 0;
+  let labourForce = 0;
   let commuteMask = 0;
   for (const p of h.members) {
     if (p.age < 6) preschool = true;
@@ -360,31 +368,50 @@ function application(h: Household, source: Stock): Move | undefined {
       if (p.age < 65) {
         worker = true;
         skill = Math.max(skill, p.skill);
-        if (p.age > 18 && p.job < 0 && !p.absent) unemployed = true;
+        // Ageing has already run. A new 18-year-old has not had a chance
+        // to work, and absent carers were unavailable for hiring.
+        if (p.age > 18 && !p.absent) {
+          labourForce++;
+          if (p.job < 0) unemployed++;
+        }
         if (p.job >= 0) commuteMask |= 1 << p.job;
       }
     }
   }
   if (!adult) return;
   const group = (worker ? skill : 3) * 3 + (preschool && !school ? 1 : !worker ? 2 : 0);
-  const stay =
-    (source.quality[group] ?? 50) -
-    (unemployed ? 12 : 0) -
-    (h.stress ? 10 : 0) -
-    (h.home === "none" ? 20 : 0);
+  // Rent stress can follow the same missed pay cheque. Count the larger
+  // pressure once, and distinguish a lost second income from no work at all.
+  const jobLoss = labourForce ? Math.round((12 * unemployed) / labourForce) : 0;
+  const hardship = Math.max(jobLoss, h.stress ? 10 : 0);
+  const stay = (source.quality[group] ?? 50) - hardship - (h.home === "none" ? 20 : 0);
   return { h, source, group, stay, commuteMask };
 }
 
-function adjustRents(city: City) {
+// A recent move ties up a household's relocation budget for a few years.
+// Tenure includes this year. Founding residents have no pre-game relocation
+// bill, and a household without a usable home can leave on emergency terms.
+function movingCost(h: Household, year: number) {
+  if (h.home === "none" || !h.serviced) return 8;
+  const recent = h.tenure < year ? Math.max(0, 4 - Math.max(1, h.tenure)) : 0;
+  return 12 + 2 * recent;
+}
+
+function adjustRents(city: City, stocks: Stock[], routes: Routes) {
   const occupied = [0, 0, 0, 0];
   for (const h of city.households) {
     if (h.home === "market") occupied[h.ward] = (occupied[h.ward] ?? 0) + 1;
   }
   for (const ward of city.wards) {
-    if (!ward.market) continue;
-    const empty = ward.market - (occupied[ward.id] ?? 0);
-    if (empty * 100 < 5 * ward.market) ward.rent = Math.min(700, ward.rent + 25);
-    else if (empty * 100 > 12 * ward.market) ward.rent = Math.max(150, ward.rent - 25);
+    const s = stocks[city.id * WARDS.length + ward.id];
+    if (!s || !ward.servicedMarket || !hasAccess(s, stocks, routes)) continue;
+    // Recount at closing. Occupied homes get utility priority. An empty
+    // unconnected block cannot dilute the vacancy ratio in either direction.
+    const used = occupied[ward.id] ?? 0;
+    const empty = Math.max(0, ward.servicedMarket - used);
+    const supply = used + empty;
+    if (empty * 100 < 5 * supply) ward.rent = Math.min(700, ward.rent + 25);
+    else if (empty * 100 > 12 * supply) ward.rent = Math.max(150, ward.rent - 25);
   }
 }
 
@@ -424,6 +451,7 @@ export function migrate(
   for (const { source, h, group, stay, commuteMask } of applicants) {
     const origin = source.city;
     const ledger = origin.ledger;
+    const cost = movingCost(h, world.year);
     let best = stay;
     let tie = -1;
     let outside = 42 > stay;
@@ -437,7 +465,7 @@ export function migrate(
       const s = available[i];
       if (!s || s.city === origin) continue;
       const score =
-        (s.quality[group] ?? 50) - 8 + s.welcome + (commuteMask & (1 << s.city.id) ? 4 : 0);
+        (s.quality[group] ?? 50) - cost + s.welcome + (commuteMask & (1 << s.city.id) ? 4 : 0);
       if (score <= stay || score < best) continue;
       if (!room(s, h.income)) {
         const initial = eligible[i];
@@ -477,7 +505,7 @@ export function migrate(
   for (const city of world.cities) city.households = next[city.id] ?? [];
   arrivals(world, stocks, routes);
   for (const city of world.cities) {
-    adjustRents(city);
+    adjustRents(city, stocks, routes);
     world.pool += city.ledger.departures;
   }
   return exits;

@@ -2,6 +2,7 @@ import { CATALOG } from "./catalog";
 import { bill } from "./infrastructure";
 import { CREDIT, type City, DEPARTMENTS, type Ledger, required, split } from "./model";
 import { orderPrice } from "./plans";
+import { RAIL_FARE } from "./transport";
 
 export function ledger(open: number, count: number): Ledger {
   return {
@@ -29,6 +30,7 @@ export function ledger(open: number, count: number): Ledger {
     obligations: 0,
     jobs: 0,
     commuters: 0,
+    railFares: 0,
     power: 0,
     demand: 0,
     water: 0,
@@ -110,7 +112,10 @@ export function fund(city: City, year: number, unmatched: number) {
 export function closeAccounts(city: City, year: number) {
   const l = city.ledger;
   l.operating = sum(city.assets.map((a) => (a.privateUntil >= year ? 0 : a.spent)));
-  l.recurring = 6 * CREDIT + l.incomeTax + l.propertyTax + l.levies + l.exports;
+  // A cross-city hire books exactly one rail leg. Its fare is already
+  // deducted from household income. Local feeder fares stay separate.
+  l.railFares = l.commuters * RAIL_FARE;
+  l.recurring = 6 * CREDIT + l.incomeTax + l.propertyTax + l.levies + l.exports + l.railFares;
   l.obligations += l.upkeep + l.due + l.imports + city.tail;
   const spent = l.operating + l.programs + l.imports;
   if (spent > city.cash)

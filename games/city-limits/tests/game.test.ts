@@ -72,6 +72,7 @@ describe("City Limits v1", () => {
     for (const c of [
       { ...cfg, seats: [mayor] },
       { ...cfg, identity: { ...cfg.identity, revision: "other" } },
+      { ...cfg, identity: { ...cfg.identity, revision: "1.0.0" } },
       { ...cfg, rules: { years: 5 } },
     ])
       expect(() => plugin.makeGame().newMatch(c, "seed")).toThrow();

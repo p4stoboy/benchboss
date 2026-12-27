@@ -10,7 +10,7 @@ import { type Receipt, createWorld, resolve } from "./resolve";
 export const manifest = {
   protocolVersion: 1,
   id: "city-limits",
-  revision: "1.0.0",
+  revision: "1.1.0",
   title: "City Limits",
   description:
     "Manage a city for a century. Compete for residents, workers and trade in a shared region.",

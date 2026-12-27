@@ -10,7 +10,7 @@ import {
   rate,
   required,
 } from "./model";
-import { type Routes, type Trip, book, corridor, journey } from "./transport";
+import { type Routes, type Trip, book, corridor, journey, qualifies } from "./transport";
 import { shuffle } from "./work";
 
 interface Place {
@@ -25,7 +25,21 @@ interface Claim {
   ward: Ward;
   units: number;
 }
-type Outcome = "treated" | "educated" | "cared" | "culture" | "mobile" | "trained";
+type Outcome = "treated" | "educated" | "cared" | "culture" | "trained";
+
+// Each resident has one primary journey. Hiring already recorded the actual
+// commute for workers. A secondary visit cannot erase or replace a failed
+// commute, school trip or care request. Local and pact seats need no network.
+function receive(person: Person, outcome: Outcome, trip?: Trip) {
+  person[outcome] = true;
+  const { age, absent } = person;
+  if (
+    (outcome === "cared" && (age < 6 || age >= 65)) ||
+    (outcome === "educated" && age >= 6 && age < 18) ||
+    (outcome === "treated" && age >= 18 && age < 65 && absent)
+  )
+    person.mobile = !trip || qualifies(trip);
+}
 
 function place(asset: Asset, slots = asset.slots): Place {
   return { source: asset, id: asset.id, ward: asset.ward, left: slots };
@@ -67,8 +81,7 @@ function deliver(city: City, routes: Routes, supplies: Place[], claims: Claim[],
       continue;
     }
     reserve(provider, units);
-    person[outcome] = true;
-    person.mobile = true;
+    receive(person, outcome);
   }
   const spare = supplies.filter((p) => p.left && !p.localOnly);
   const missed: Claim[] = [];
@@ -78,8 +91,7 @@ function deliver(city: City, routes: Routes, supplies: Place[], claims: Claim[],
       missed.push(claim);
       continue;
     }
-    claim.person[outcome] = true;
-    claim.person.mobile = true;
+    receive(claim.person, outcome, path);
     claim.person.fare += path.fare;
   }
   return missed;
@@ -95,7 +107,6 @@ function rooms(city: City) {
   const patrol: Place[] = [];
   const fire: Place[] = [];
   const dispatch: Place[] = [];
-  const visit: Place[] = [];
   const assets = city.assets.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const asset of assets) {
     const p = place(asset);
@@ -103,7 +114,6 @@ function rooms(city: City) {
       case "clinic":
       case "hospital":
         clinic.push(p);
-        if (asset.kind === "clinic") visit.push(p);
         break;
       case "school":
         school.push(p);
@@ -111,7 +121,6 @@ function rooms(city: City) {
       case "library":
         school.push({ id: p.id, ward: p.ward, left: asset.secondary });
         culture.push(p);
-        visit.push(p);
         break;
       case "childcare":
         child.push(p);
@@ -136,9 +145,6 @@ function rooms(city: City) {
       case "dispatch":
         dispatch.push(p);
         break;
-      case "shops":
-        visit.push({ id: p.id, ward: p.ward, left: 2 * asset.filled });
-        break;
     }
   }
   for (const o of city.emergency) {
@@ -152,7 +158,7 @@ function rooms(city: City) {
       localOnly: true,
     });
   }
-  return { clinic, school, child, elder, college, culture, patrol, fire, dispatch, visit };
+  return { clinic, school, child, elder, college, culture, patrol, fire, dispatch };
 }
 
 function protect(city: City, routes: Routes, capacity: ReturnType<typeof rooms>, roster: Claim[]) {
@@ -260,8 +266,7 @@ function trade(world: World, service: "clinic" | "school", supplies: Place[][], 
         t.city.ledger.imports += quarter;
         t.host.ledger.exports += quarter;
       }
-      claim.person[service === "school" ? "educated" : "treated"] = true;
-      claim.person.mobile = true;
+      receive(claim.person, service === "school" ? "educated" : "treated");
       claim.ward.traffic++;
       t.sold++;
       served = true;
@@ -307,14 +312,12 @@ export function serve(world: World, routes: Routes) {
       for (const { person, ward } of need.ordinary) {
         if (WARDS[ward.id] !== fair.ward) continue;
         person.trained = true;
-        person.mobile = true;
         if (--open === 0) break;
       }
     }
     deliver(city, routes, places.college, shuffle(need.skilled, world, 69, city.id), "trained");
     deliver(city, routes, places.college, need.ordinary, "trained");
     deliver(city, routes, places.culture, shuffle(need.people, world, 70, city.id), "culture");
-    deliver(city, routes, places.visit, shuffle(need.people, world, 71, city.id), "mobile");
   }
 }
 
