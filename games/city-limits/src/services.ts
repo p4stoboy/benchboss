@@ -10,7 +10,15 @@ import {
   rate,
   required,
 } from "./model";
-import { type Routes, type Trip, book, corridor, journey, qualifies } from "./transport";
+import {
+  type Routes,
+  type Trip,
+  book,
+  corridor,
+  journey,
+  qualifies,
+  wouldQualify,
+} from "./transport";
 import { shuffle } from "./work";
 
 interface Place {
@@ -50,6 +58,8 @@ function reserve(p: Place, units: number) {
   if (p.source) p.source.used += units;
 }
 
+// Apply the same pre-booking reliability preference between providers.
+// Local service stays first, then fare and time break ties within each tier.
 function bestPath(city: City, routes: Routes, supplies: Place[], from: number, units: number) {
   let target: Place | undefined;
   let trip: Trip | undefined;
@@ -57,8 +67,14 @@ function bestPath(city: City, routes: Routes, supplies: Place[], from: number, u
     if (p.localOnly || p.ward === from || p.left < units) continue;
     const path = journey(routes, city.id, from, city.id, p.ward);
     if (!path) continue;
-    if (trip && (path.fare > trip.fare || (path.fare === trip.fare && path.time >= trip.time)))
-      continue;
+    if (trip) {
+      const reliable = wouldQualify(path);
+      if (reliable !== wouldQualify(trip)) {
+        if (!reliable) continue;
+      } else if (path.fare > trip.fare || (path.fare === trip.fare && path.time >= trip.time)) {
+        continue;
+      }
+    }
     trip = path;
     target = p;
   }

@@ -152,16 +152,27 @@ shares can change without consuming orders.
    match workers by qualification tier, then pay after home tax and fares,
    then shorter travel time. Each worker holds at most one job. Reserve
    complete journeys of at most 45 minutes each way.
+   For each destination prefer a route that will qualify for mobility
+   after booking, then fall back to available routes. Within each group
+   choose the lowest fare, then shortest time, then stable link order.
+   Off-ward service requests also prefer a qualifying trip across providers.
    Charge income tax at residence and employer levies at work.
 5. Allocate actual care, school, healthcare, emergency response, training
    and recreation. Fill locals before trading spare capacity. Unmet care
    can remove a household worker next year. Health, clean air and safety
    affect survival. Traffic, industry and gas dispatch affect exposure.
+   Each direction of a link adds one traffic unit at departure per started
+   group of 10 bus or 40 metro or rail passengers. Cycleways add none.
+   Each rider still uses a seat on every leg.
 6. Settle wages, fares, property tax, benefits, private spending, wear and
    municipal receipts. [Crime and fire](CIVIC.md) depend on local conditions,
    patrols and funded `community_outreach` (one ward, one credit per year).
    Unresolved calls reduce safety. Unsolved cases carry into later years.
-   Repairs divert retail demand. After rent and fares, households pay up to
+   Repairs divert retail demand. Welfare prioritises the largest current
+   shortfalls after tax, fares, rent and necessities. Pay at most 200 cents
+   per household within the annual programme budget, breaking ties by
+   household ID. Recalculate supported rents after payment, then apply
+   rent aid. After rent and fares, households pay up to
    200 cents per child and 400 per adult for necessities. A quarter of actual
    payments, rounded down per household, plus remaining disposable income
    generate local demand. Each 1,000 cents supports one shop order next year.
@@ -199,6 +210,11 @@ next year. A station costs three credits to build. Each station and active
 rail endpoint costs half a credit per year at standard pay. Both stations
 and the line must have capacity. A rail leg takes 15 minutes and costs
 100 cents. The commuter's home city receives that fare in annual revenue.
+Local municipal bus and metro fares cost 100 cents per booked leg.
+Each operating city recovers up to its actual spending on that line
+as recurring revenue (`ledger.localFares`, annual cents). Fare relief
+waives fares on its line. Private operators retain their own fares.
+Projections generate no receipts or traffic.
 A care pact names `clinic` or `school`, uses its own shuttle and
 can import 40 places per direction at a quarter credit per ten started.
 Unmatched bids release cash after settlement. Grid trade costs one credit per

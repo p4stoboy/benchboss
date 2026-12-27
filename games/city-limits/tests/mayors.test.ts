@@ -4,7 +4,8 @@ import { respond, speak } from "../sim/mayors";
 import { simulate } from "../sim/run";
 import { strategies, strategy } from "../sim/strategies";
 import { deliverCouncil, silence } from "../src/council";
-import { required } from "../src/model";
+import { asset } from "../src/infrastructure";
+import { CREDIT, required } from "../src/model";
 import { createWorld } from "../src/resolve";
 
 describe("Scripted mayor decisions", () => {
@@ -38,12 +39,12 @@ describe("Scripted mayor decisions", () => {
     const world = createWorld([mkSeatId(0), mkSeatId(1)], "scarcity");
     const c = required(world.cities[0]);
     for (const policy of strategies.filter((p) => p !== "growth")) {
-      expect(strategy(world, c, policy, false, true)).toEqual(
-        strategy(world, c, policy, false, false),
+      expect(strategy(world, c, policy, false, "managed")).toEqual(
+        strategy(world, c, policy, false, "classic"),
       );
     }
     const plan = (managed: boolean) => {
-      const p = strategy(world, c, "growth", false, managed);
+      const p = strategy(world, c, "growth", false, managed ? "managed" : "classic");
       if (p.kind !== "plan") throw Error("Expected an active mayor");
       return p.orders.map((o) => o.id);
     };
@@ -74,6 +75,59 @@ describe("Scripted mayor decisions", () => {
     expect(construction(required(removed[1]))).toBeTrue();
     expect(required(required(removed[0]).actions).welcome).toBeGreaterThan(0);
   }, 20000);
+  it("changes only the selected specialist, targeting recent school shortages before welfare", () => {
+    const world = createWorld([mkSeatId(0), mkSeatId(1)], "specialists");
+    const c = required(world.cities[0]);
+    for (const p of strategies) {
+      const prior = strategy(world, c, p, false, "managed");
+      const current = strategy(world, c, p);
+      expect(strategy(world, c, p, false, "services-only")).toEqual(
+        p === "services" ? current : prior,
+      );
+      expect(strategy(world, c, p, false, "transit-only")).toEqual(
+        p === "transit" ? current : prior,
+      );
+      if (p !== "services" && p !== "transit") expect(current).toEqual(prior);
+    }
+    const orders = () => {
+      const plan = strategy(world, c, "services");
+      if (plan.kind !== "plan") throw Error("Expected service orders");
+      return plan.orders;
+    };
+    for (const ward of c.wards) ward.history.push([100, 100, 100, ward.id === 0 ? 5 : 90]);
+    expect(orders()).toContainEqual({ id: "school", ward: "Centre" });
+    expect(orders().some((o) => o.id === "welfare")).toBeFalse();
+    world.year = 5;
+    c.cash = 100 * CREDIT;
+    expect(orders().some((o) => o.id === "welfare")).toBeFalse();
+    c.ledger.recurring = 10 * CREDIT;
+    expect(orders()).toContainEqual({ id: "welfare" });
+  });
+  it("uses busy local lines for relief and waits for a rail partner before building one station", () => {
+    const world = createWorld([mkSeatId(0), mkSeatId(1)], "network");
+    const c = required(world.cities[0]);
+    const partner = required(world.cities[1]);
+    world.year = 5;
+    c.topics = ["Planning", "Transit"];
+    c.cash = 100 * CREDIT;
+    c.ledger.recurring = 10 * CREDIT;
+    const orders = () => {
+      const plan = strategy(world, c, "transit");
+      if (plan.kind !== "plan") throw Error("Expected transit orders");
+      return plan.orders;
+    };
+    const builds = () => orders().some((o) => o.id === "station");
+    expect(builds()).toBeFalse();
+    expect(orders().some((o) => o.id === "fare_relief")).toBeFalse();
+    const line = required(c.assets.find((a) => a.kind === "bus"));
+    line.used = line.capacity;
+    expect(orders()).toContainEqual({ id: "fare_relief", asset: line.id });
+    partner.assets.push(asset("foreign", "station", 0));
+    expect(builds()).toBeTrue();
+    c.assets.push(asset("local", "station", 0));
+    expect(builds()).toBeFalse();
+    expect(orders()).toContainEqual({ id: "rail_pact", partner: partner.seat });
+  });
   it("keeps silent caretaker results identical with both runners", () => {
     const fixture = { seed: "quiet", lineup: ["caretaker" as const, "caretaker" as const] };
     const active = simulate(fixture, true);

@@ -140,6 +140,77 @@ const managedGrowth = [
   "solar",
 ];
 
+// "managed" freezes the 1.3 policies. The two single-script variants isolate
+// each specialist's choices in the same field with the other unchanged.
+export type PolicySet = "classic" | "managed" | "revised" | "transit-only" | "services-only";
+// Indices in the rolling ward history (see population.measures).
+const serviceCoverage: Partial<Record<string, number>> = {
+  clinic: 2,
+  school: 3,
+  childcare: 10,
+  elder_care: 12,
+};
+const revised = {
+  transit: {
+    studies: ["Planning", "Transit", "Energy", "Skills", "Logistics", "Efficiency"],
+    works: [
+      "cycleway",
+      "school",
+      "office",
+      "bus",
+      "clinic",
+      "cycleway",
+      "metro",
+      "park",
+      "office",
+      "solar",
+      "substation",
+      "flats",
+      "retrofit",
+      "metro",
+      "cycleway",
+      "elder_care",
+      "retrofit",
+      "bus",
+      "substation",
+      "shops",
+      "park",
+      "solar",
+      "college",
+      "clinic",
+    ],
+  },
+  services: {
+    studies: ["Skills", "Medicine", "Energy", "Logistics", "Coordination"],
+    works: [
+      "school",
+      "clinic",
+      "park",
+      "childcare",
+      "solar",
+      "shops",
+      "fire_station",
+      "police_station",
+      "park",
+      "college",
+      "elder_care",
+      "school",
+      "office",
+      "clinic",
+      "hospital",
+      "library",
+      "dispatch",
+      "solar",
+      "childcare",
+      "cycleway",
+      "office",
+      "elder_care",
+      "park",
+      "cycleway",
+    ],
+  },
+};
+
 // Scripted fixtures only. Candidates are checked against the same opening quote
 // as a submitted plan. No script reads another player's pending commitment.
 export function strategy(
@@ -147,7 +218,7 @@ export function strategy(
   c: City,
   name: Strategy,
   cautious = false,
-  managed = true,
+  policies: PolicySet = "revised",
 ): Plan {
   if (name === "caretaker") return { kind: "caretaker" };
   const turn = world.year / 5;
@@ -159,8 +230,13 @@ export function strategy(
     orders.push(o);
     return true;
   };
-  const isManaged = managed && name === "growth";
-  const names = isManaged ? managedGrowth : cycle[name];
+  const isManaged = policies !== "classic" && name === "growth";
+  const specialist =
+    (name === "transit" || name === "services") &&
+    (policies === "revised" || policies === `${name}-only`)
+      ? revised[name]
+      : undefined;
+  const names = specialist?.works ?? (isManaged ? managedGrowth : cycle[name]);
   const tax =
     name === "growth" || name === "austerity"
       ? 8
@@ -172,26 +248,35 @@ export function strategy(
   if (name === "services" && c.propertyTax === 0) add({ id: "property_tax", cents: 25 });
   if (name === "austerity" && c.pay !== 90) add({ id: "public_pay", pct: 90 });
   if (name === "growth" && turn === 0) add({ id: "bond" });
-  const topics = isManaged ? ["Energy", "Planning", "Logistics", "Efficiency"] : studies[name];
+  const topics =
+    specialist?.studies ??
+    (isManaged ? ["Energy", "Planning", "Logistics", "Efficiency"] : studies[name]);
   const topic = topics.find((t) => !c.topics.includes(t));
   if (topic) add({ id: "study", topic });
-  const cashBuffer =
-    cautious || name === "austerity" ? 10 : isManaged ? 5 : name === "balanced" ? 3 : 1;
+  let cashBuffer = 1;
+  if (cautious || name === "austerity") cashBuffer = 10;
+  else if (specialist) cashBuffer = 4;
+  else if (isManaged) cashBuffer = 5;
+  else if (name === "balanced") cashBuffer = 3;
+  const margin = c.ledger.recurring - c.ledger.obligations;
   const has = (id: string) => c.assets.some((a) => a.kind === id);
   const wards = Array.from({ length: 4 }, (_, i) => required([2, 1, 3, 0][(i + turn) % 4]));
   const loc = (i: number) => required(WARDS[i]);
   if (name === "industry") add({ id: "export_bid" });
   if (name === "green" && has("substation")) add({ id: "power_offer" });
   if (name === "growth" && c.ledger.demand > c.ledger.power) add({ id: "power_order" });
+  const pair = world.cities[c.id % 2 === 0 ? c.id + 1 : c.id - 1];
   if (name === "services" || name === "balanced" || name === "transit") {
-    const pair = world.cities[c.id % 2 === 0 ? c.id + 1 : c.id - 1];
     if (pair) {
       if (name !== "services") add({ id: "rail_pact", partner: pair.seat }, cashBuffer);
       if (name !== "transit")
         add({ id: "care_pact", service: "clinic", partner: pair.seat }, cashBuffer);
     }
   }
-  if (name === "services") add({ id: "welfare" }, cashBuffer);
+  // A five-year welfare commitment should not crowd out the schools
+  // and clinics needed by new families. Cover next year's operating risk.
+  if (name === "services" && (!specialist || (turn > 0 && margin >= 2 * CREDIT)))
+    add({ id: "welfare" }, cashBuffer);
   if (name === "growth") {
     const target = isManaged
       ? wards.find((w) => {
@@ -205,7 +290,13 @@ export function strategy(
       : wards[0];
     if (target !== undefined) add({ id: "welcome", ward: loc(target) }, cashBuffer);
   }
-  if (name === "transit" && c.ledger.commuters > 0) {
+  if (name === "transit" && specialist) {
+    const line = c.assets
+      .filter((a) => a.kind === "bus" || a.kind === "metro")
+      .sort((a, b) => b.used - a.used)[0];
+    if (line && line.used * 2 >= line.capacity && margin >= 3 * CREDIT)
+      add({ id: "fare_relief", asset: line.id }, cashBuffer);
+  } else if (name === "transit" && c.ledger.commuters > 0) {
     const bus = c.assets.find((a) => a.kind === "bus" && a.used > 0);
     if (bus) add({ id: "fare_relief", asset: bus.id }, cashBuffer);
   }
@@ -214,7 +305,6 @@ export function strategy(
     .sort((a, b) => a.condition - b.condition);
   for (const a of repair.slice(0, 2)) add({ id: "renew", asset: a.id });
   // Take at most three new works. Limit new upkeep to the previous annual surplus.
-  const margin = c.ledger.recurring - c.ledger.obligations;
   let works = 0;
   const build = (kind: string, w: number) => {
     if (isManaged && (kind === "public_homes" || kind === "infill")) {
@@ -245,6 +335,9 @@ export function strategy(
     required(names[(turn * 3 + i) % names.length]),
   );
   if (c.ledger.demand > c.ledger.power) candidates.unshift("solar");
+  if (name === "transit" && specialist && !has("station")) {
+    if (pair?.assets.some((a) => a.kind === "station")) candidates.unshift("station");
+  }
   if (name === "balanced" && turn === 3) candidates.unshift("station");
   let spent = 0;
   for (const kind of candidates) {
@@ -252,13 +345,21 @@ export function strategy(
     const upkeep = required(CATALOG[kind]).upkeep;
     if (upkeep && spent + upkeep > headroom) continue;
     if (kind === "welcome") continue;
-    const priority = wards
-      .slice()
-      .sort(
-        (a, b) =>
-          c.assets.filter((x) => x.kind === kind && x.ward === a).length -
-          c.assets.filter((x) => x.kind === kind && x.ward === b).length,
+    if (specialist && kind === "flats" && c.assets.some((a) => a.kind === "flats" && a.site))
+      continue;
+    // Direct the next service to the worst recently served ward.
+    const outcome = specialist ? serviceCoverage[kind] : undefined;
+    const priority = wards.slice().sort((a, b) => {
+      if (outcome !== undefined) {
+        const last = (w: number) => c.wards[w]?.history.at(-1)?.[outcome] ?? 100;
+        const delta = last(a) - last(b);
+        if (delta) return delta;
+      }
+      return (
+        c.assets.filter((x) => x.kind === kind && x.ward === a).length -
+        c.assets.filter((x) => x.kind === kind && x.ward === b).length
       );
+    });
     if (priority.some((i) => build(kind, i))) {
       works++;
       spent += upkeep;

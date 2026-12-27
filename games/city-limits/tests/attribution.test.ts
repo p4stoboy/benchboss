@@ -1,114 +1,149 @@
 import { describe, expect, it } from "bun:test";
-import { attribution, removalStudy, sensitivity } from "../sim/attribution";
+import { attribution } from "../sim/attribution";
 import { fixtures, type simulate } from "../sim/run";
+import { type Strategy, strategies } from "../sim/strategies";
 import { required } from "../src/model";
 import { outcomes } from "../src/population";
 
 type Game = ReturnType<typeof simulate>;
 
-// All rivals score 50. Growth can finish behind, tied or ahead.
-function study(growth: number, eight = growth): Game[] {
-  return fixtures(4)
-    .filter((f) => f.lineup.includes("growth"))
-    .map(({ seed, lineup }) => {
-      const target = lineup.length === 8 ? eight : growth;
-      return lineup.map((strategy, city) => {
-        const score = strategy === "growth" ? target : 50;
-        return {
-          seed,
-          variant: "baseline",
-          city,
-          strategy,
-          n: lineup.length,
-          score,
-          rank: score === 50 ? (target > 50 ? 2 : 1) : score > 50 ? 1 : lineup.length,
-          ratings: outcomes.map(() => score),
-          orders: 0,
-          actions: {},
-          births: 0,
-          deaths: 0,
-          directMoves: 0,
-          directNet: 0,
-          shortfallYears: 0,
-          outsideArrivals: 0,
-          outsideNet: 0,
-          commuterYears: 0,
-          snapshots: [[100, 2500, 0, 3000 * lineup.length, score, 0]],
-          activity: {
-            letters: 0,
-            offers: 0,
-            contracts: 0,
-            agreements: 0,
-            entries: 0,
-            outreachYears: 0,
-            crimes: 0,
-            fires: 0,
-            solved: 0,
-            unsolved: 0,
-            contained: 0,
-            privateNet: 0,
-          },
-        };
-      });
+// Only the selected strategy can score differently. Its rivals all score 50.
+function study(name: Strategy, target: number, schedule = fixtures(4)): Game[] {
+  return schedule.map(({ seed, lineup }) => {
+    const scores = lineup.map((p) => (p === name ? target : 50));
+    return lineup.map((strategy, city) => {
+      const score = required(scores[city]);
+      return {
+        seed,
+        variant: "baseline",
+        city,
+        strategy,
+        n: lineup.length,
+        score,
+        rank: 1 + scores.filter((s) => s > score).length,
+        ratings: outcomes.map(() => score),
+        orders: 0,
+        actions: {},
+        births: 0,
+        deaths: 0,
+        directMoves: 0,
+        directNet: 0,
+        shortfallYears: 0,
+        outsideArrivals: 0,
+        outsideNet: 0,
+        commuterYears: 0,
+        snapshots: [[100, 2500, 0, 3000 * lineup.length, score, 0]],
+        activity: {
+          letters: 0,
+          offers: 0,
+          contracts: 0,
+          agreements: 0,
+          entries: 0,
+          outreachYears: 0,
+          crimes: 0,
+          fires: 0,
+          solved: 0,
+          unsolved: 0,
+          contained: 0,
+          privateNet: 0,
+        },
+      };
     });
+  });
 }
 
-describe("Growth attribution", () => {
-  it("splits the interaction across both paths and awards half credit for ties", () => {
-    const result = attribution(study(45), study(50), study(51), study(55));
-    expect(result).toContain("| B · old / managed | 320 | 50.00% | 1.00 | 2500.00 | 0.00 | 0.00 |");
-    expect(result).toContain("| Script under old rules (B − A) | 50.00 | 5.00 |");
-    expect(result).toContain("| Rules with classic Growth (C − A) | 100.00 | 6.00 |");
-    expect(result).toContain("| Interaction (D − C − B + A) | -50.00 | -1.00 |");
-    expect(result).toContain("| Script contribution | 25.00 | 4.50 |");
-    expect(result).toContain("| Rules contribution | 75.00 | 5.50 |");
-    expect(result).toContain("| Combined (D − A) | 100.00 | 10.00 |");
-  });
-  it("weights starts equally, isolates eight seats and ignores other variants and file order", () => {
-    const games = study(40, 60);
-    const control = required(games[0]).map((r) => ({ ...r, variant: "mirror" as const }));
-    const shuffled = [control, ...games].reverse();
-    const result = attribution(shuffled, games, games, games);
-    expect(result).toBe(attribution(games, games, games, games));
-    expect(result).toContain("| A · old / classic | 64 | 20.00% |");
+const reruns = (games: Game[]) =>
+  games.filter((g) => g.some((r) => r.strategy === "transit" || r.strategy === "services"));
+
+describe("Council attribution", () => {
+  it("reports every strategy and splits an interaction evenly across the two changes", () => {
+    const result = attribution(
+      study("transit", 45),
+      reruns(study("transit", 50)),
+      reruns(study("transit", 51)),
+      study("transit", 55),
+    );
+    for (const name of strategies) expect(result).toContain(`| ${name} |`);
+    // Tying all rivals counts as a shared win but beats only half the field.
+    expect(result).toContain("| transit | 0 | 320 | 320 | 320 | 160 | 160 | -320 | 320 |");
     expect(result).toContain(
-      "| A · old / classic | 64 | 100.00% | 1.00 | 2500.00 | 0.00 | 10.00 |",
+      "| transit | 0.00 | 50.00 | 100.00 | 100.00 | 25.00 | 75.00 | -50.00 | 100.00 |",
+    );
+    expect(result).toContain(
+      "| transit | -5.00 | 0.00 | 1.00 | 5.00 | 4.50 | 5.50 | -1.00 | 10.00 |",
     );
   });
-  it("rejects missing, duplicated and reordered lineups even when every cell agrees", () => {
-    const games = study(50);
-    const compare = () => attribution(games, games, games, games);
-    const last = required(games.pop());
-    expect(compare).toThrow("Expected");
-    games.push(required(games[0]));
-    expect(compare).toThrow("Duplicate");
-    games.pop();
-    games.push(last);
+  it("reuses the proper same-referee outcomes where both revised mayors are absent", () => {
+    const ahead = study("balanced", 55);
+    const behind = study("balanced", 45);
+    const result = attribution(ahead, reruns(behind), reruns(ahead), behind);
+    // Balanced starts in 78 fields without either changed strategy, none at eight seats.
+    expect(result).toContain("| balanced | 320 | 78 | 242 | 0 | -242 | -78 | 0 | -320 |");
+    expect(result).toContain("| balanced | 64 | 0 | 64 | 0 | -64 | 0 | 0 | -64 |");
+  });
+  it("weights starts equally, separates the eight-seat subset and ignores control rows and file order", () => {
+    const games = study("services", 40)
+      .filter((g) => g.length < 8)
+      .concat(study("services", 60).filter((g) => g.length === 8));
+    const selected = reruns(games);
+    const control = required(games[0]).map((r) => ({ ...r, variant: "mirror" as const }));
+    const result = attribution(
+      [control, ...games].reverse(),
+      selected.slice().reverse(),
+      selected,
+      games,
+    );
+    expect(result).toBe(attribution(games, selected, selected, games));
+    expect(result).toContain("| services | 20.00 | 20.00 | 20.00 | 20.00 |");
+    expect(result).toContain("| services | 100.00 | 100.00 | 100.00 | 100.00 |");
+    expect(result).not.toContain("## Holdout");
+  });
+  it("requires disjoint matched eight-seat holdout seeds in all four arms", () => {
+    const games = study("transit", 50);
+    const selected = reruns(games);
+    const extra = study(
+      "services",
+      51,
+      fixtures(2, 4).filter((f) => f.lineup.length === 8),
+    );
+    const report = (last: Game[]) =>
+      attribution(games, selected, selected, games, [extra, extra, extra, last]);
+    expect(report(extra)).toContain("| services | 32 | 32 | 32 | 32 | 0 | 0 | 0 | 0 |");
+    expect(() => report(games.filter((g) => g.length === 8).slice(0, 32))).toThrow("Missing D");
+    expect(() => report(extra.slice(1))).toThrow("Expected");
+  });
+  it("checks the omitted orders and demands the complete eight-seat control schedule", () => {
+    const base = study("services", 45);
+    const affected = reruns(base);
+    const cases = study("services", 55).filter((g) => g.length === 8);
+    const report = () => attribution(base, affected, affected, base, undefined, () => cases);
+    expect(report()).toContain("| services | childcare | 0 → 64 | 0.00% → 100.00% |");
+    const actions = required(
+      required(required(cases[0]).find((r) => r.strategy === "services")).actions,
+    );
+    actions.childcare = 1;
+    expect(report).toThrow("Unexpected order in probe-no-childcare");
+    cases.pop();
+    expect(report).toThrow("Expected 64");
+  });
+  it("rejects missing, duplicated, unexpected or reordered baselines", () => {
+    const games = study("transit", 50);
+    const selected = reruns(games);
+    const report = (b: Game[]) => attribution(games, b, selected, games);
+    expect(() => report(selected.slice(1))).toThrow("Expected");
+    expect(() => report(games)).toThrow("Expected");
+    expect(() => report([...selected, required(selected[0])])).toThrow("Duplicate");
+    expect(() => attribution(games.slice(1), selected, selected, games)).toThrow("Expected");
+    const last = required(selected.at(-1));
     const a = required(last[0]);
     const b = required(last[1]);
     [a.strategy, b.strategy] = [b.strategy, a.strategy];
-    expect(compare).toThrow("Missing");
-  });
-  it("detects a supposedly omitted order and distinguishes tied winners by script", () => {
-    const base = study(45);
-    const eight = study(50).filter((g) => g.length === 8);
-    expect(removalStudy(base, () => eight)).toContain("| growth | welcome | 0 → 64 | 5.00 |");
-    const row = required(required(eight[0]).find((r) => r.strategy === "green"));
-    required(row.actions).retrofit = 1;
-    expect(() => removalStudy(base, () => eight)).toThrow("Order still present in no-retrofit");
-    expect(attribution(base, base, base, study(55))).toContain("| green | 64 | 64 | 64 | 0 |");
-  });
-  it("uses the same eight-seat starts across rule reversions and counts tied winners", () => {
-    const base = study(55);
-    const eight = study(45).filter((g) => g.length === 8);
-    const report = sensitivity(base, () => eight);
-    expect(report).toContain("| None (1.3.0) | 0 | 0 | 64 | 0 | 0 | 1.00 |");
-    expect(report).toContain("| All-or-nothing environment | 64 | 64 | 0 | 64 | 256 | 8.00 |");
-    expect(() => sensitivity(base, () => eight.slice(1))).toThrow("Expected");
+    expect(() => report(selected)).toThrow("Missing");
   });
   it("rejects invalid ranks, unfinished cities and missing council data", () => {
-    const games = study(50);
-    const compare = () => attribution(games, games, games, games);
+    const games = study("transit", 50);
+    const selected = reruns(games);
+    const compare = () => attribution(games, selected, selected, games);
     const rival = required(required(games[0])[1]);
     rival.rank = 2;
     expect(compare).toThrow("rank");

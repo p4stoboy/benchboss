@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { mkSeatId } from "@benchboss/core";
-import { distribute } from "../src/finance";
+import { closeAccounts, distribute, ledger } from "../src/finance";
+import { asset } from "../src/infrastructure";
 import { CREDIT, type Order, type Plan, type World, draw, required } from "../src/model";
 import { quote } from "../src/plans";
 import { createWorld, resolve } from "../src/resolve";
+import { book, copyRoutes, journey, routes } from "../src/transport";
 const start = () => createWorld([mkSeatId(0), mkSeatId(1)], "accounts");
 function settle(w: World, left: Order[], right: Order[] = []) {
   const plans = w.cities.map((city, i): Plan => {
@@ -20,6 +22,52 @@ function settle(w: World, left: Order[], right: Order[] = []) {
   return resolve(w, plans).filter((r) => r.city === 0);
 }
 describe("Annual municipal accounts", () => {
+  it("recovers fares per public line up to spend, excluding relieved and private trips", () => {
+    const run = (free: boolean, privateBus: boolean, spend: number) => {
+      const world = start();
+      const city = required(world.cities[0]);
+      const bus = asset("bus", "bus", 0, 1);
+      const metro = asset("metro", "metro", 1, 2);
+      city.assets = [bus, metro];
+      for (const a of city.assets) {
+        a.slots = a.reverseSlots = a.capacity;
+        a.spent = spend;
+      }
+      if (free) city.active = [{ id: "fare_relief", asset: bus.id }];
+      if (privateBus) bus.privateUntil = 1;
+      const network = routes(world);
+      const through = required(journey(network, 0, 0, 0, 2));
+      const reverse = required(journey(network, 0, 1, 0, 0));
+      const projected = required(journey(copyRoutes(network), 0, 0, 0, 2));
+      expect(book(projected)).toBeTrue();
+      expect(book(through)).toBeTrue();
+      expect(book(reverse)).toBeTrue();
+      closeAccounts(city, 1);
+      const { localFares, railFares, recurring } = city.ledger;
+      expect(railFares).toBe(0);
+      expect(ledger(city.cash, 2).localFares).toBe(0);
+      return {
+        localFares,
+        recurring,
+        bus: reverse.fare,
+        metro: through.fare - reverse.fare,
+        operator: bus.balance,
+      };
+    };
+    const paid = run(false, false, CREDIT);
+    expect(paid.localFares).toBe(paid.bus * 2 + paid.metro);
+    expect(paid.localFares).toBeGreaterThan(0);
+    const free = run(true, false, CREDIT);
+    expect(free.localFares).toBe(paid.metro);
+    expect(paid.recurring - free.recurring).toBe(2 * paid.bus);
+    const privateTrip = run(false, true, CREDIT);
+    expect(privateTrip.operator).toBe(2 * privateTrip.bus);
+    expect(privateTrip.localFares).toBe(paid.metro);
+    const cap = paid.bus + Math.floor(paid.bus / 2);
+    expect(run(false, false, cap).localFares).toBe(cap + paid.metro);
+    expect(run(false, false, 0).localFares).toBe(0);
+  });
+
   it("spends every assignable cent without violating caps or zero shares", () => {
     for (let i = 0; i < 1000; i++) {
       const funds = draw(7, i, 1, 0) % 4000000;

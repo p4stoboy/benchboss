@@ -335,6 +335,17 @@ function withhold(world: World, city: City) {
   city.ledger.incomeTax += extra;
 }
 
+const supportedRent = (income: number) => Math.min(200, Math.floor((3 * income) / 10));
+const essentialsFor = (person: Person) => (person.age < 18 ? 200 : 400);
+
+// Assess this year's costs before either transfer. The stored gap is the
+// previous closing balance and can belong to a different labour market.
+function welfareNeed(h: Household) {
+  let need = h.rent - h.income;
+  for (const person of h.members) need += person.fare + essentialsFor(person);
+  return need;
+}
+
 function transfer(city: City, program: "welfare" | "rent_aid") {
   const order = city.orders.find((o) => o.id === program);
   if (!order) return;
@@ -344,7 +355,7 @@ function transfer(city: City, program: "welfare" | "rent_aid") {
   const claims: { h: Household; need: number }[] = [];
   for (const h of city.households) {
     if (!welfare && WARDS[h.ward] !== order.ward) continue;
-    const need = welfare ? h.gap : h.rent - Math.floor((h.income * 35) / 100);
+    const need = welfare ? welfareNeed(h) : h.rent - Math.floor((h.income * 35) / 100);
     if (need > 0) claims.push({ h, need });
   }
   claims.sort((a, b) => b.need - a.need || a.h.id - b.h.id);
@@ -356,8 +367,10 @@ function transfer(city: City, program: "welfare" | "rent_aid") {
     city.ledger.obligations += amount;
     if (funded) {
       city.ledger.programs += amount;
-      if (welfare) h.income += amount;
-      else h.rent -= amount;
+      if (welfare) {
+        h.income += amount;
+        if (h.home === "public") h.rent = supportedRent(h.income);
+      } else h.rent -= amount;
     }
     remaining -= amount;
     slots--;
@@ -371,21 +384,19 @@ export function accounts(world: World) {
     for (const h of city.households) {
       h.income = 0;
       for (const person of h.members) h.income += person.age >= 65 ? 800 : person.wage - person.tax;
-    }
-    transfer(city, "welfare");
-    for (const h of city.households) {
       if (h.home === "market") {
         h.rent = required(city.wards[h.ward]).rent + Math.floor(city.propertyTax / 2);
         city.ledger.propertyTax += city.propertyTax;
-      } else h.rent = h.home === "public" ? Math.min(200, Math.floor((3 * h.income) / 10)) : 0;
+      } else h.rent = h.home === "public" ? supportedRent(h.income) : 0;
     }
+    transfer(city, "welfare");
     transfer(city, "rent_aid");
     for (const h of city.households) {
       let available = h.income - h.rent;
       let essentials = 0;
       for (const person of h.members) {
         available -= person.fare;
-        essentials += person.age < 18 ? 200 : 400;
+        essentials += essentialsFor(person);
       }
       // Only paid purchases return as shop orders. Rent, fares and unmet
       // needs generate no retail demand.

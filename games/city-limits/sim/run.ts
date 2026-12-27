@@ -5,7 +5,7 @@ import { required } from "../src/model";
 import { quote } from "../src/plans";
 import { type Receipt, createWorld, resolve } from "../src/resolve";
 import { respond, speak } from "./mayors";
-import { type Strategy, strategies, strategy } from "./strategies";
+import { type PolicySet, type Strategy, strategies, strategy } from "./strategies";
 type Variant = "baseline" | "no-transport" | "no-flats" | "cautious" | "mirror" | "faceoff";
 interface Fixture {
   variant?: Variant;
@@ -63,6 +63,8 @@ export function controls(rounds: number): Fixture[] {
 }
 // These controls remove a choice after planning without freeing up the
 // slot for another purchase. All other scripts and future decisions adapt.
+// Unprefixed controls reproduce classic Growth. The probe-* controls
+// start from the 1.3.0 policies, including managed Growth.
 export const omissions = {
   "no-housing": { policy: "growth", ids: ["flats", "infill", "tower", "public_homes"] },
   "no-welcome": { policy: "growth", ids: ["welcome"] },
@@ -70,18 +72,37 @@ export const omissions = {
   "no-offices": { policy: "balanced", ids: ["office"] },
   "no-care": { policy: "balanced", ids: ["clinic", "school", "childcare", "elder_care"] },
   "no-balanced-retrofit": { policy: "balanced", ids: ["retrofit"] },
+
+  "probe-no-welfare": { policy: "services", ids: ["welfare"] },
+  "probe-no-childcare": { policy: "services", ids: ["childcare"] },
+  "probe-no-rail": { policy: "transit", ids: ["station", "rail_pact"] },
+  "probe-no-care": { policy: "balanced", ids: ["clinic", "school", "childcare", "elder_care"] },
+  "probe-no-retrofit": { policy: "balanced", ids: ["retrofit"] },
 } satisfies Record<string, { policy: Strategy; ids: string[] }>;
-type Experiment = "classic" | "managed" | keyof typeof omissions;
+type Experiment = PolicySet | keyof typeof omissions;
+function isOmission(value: string): value is keyof typeof omissions {
+  return Object.hasOwn(omissions, value);
+}
 function experimentFor(value: string): Experiment {
-  if (value === "classic" || value === "managed") return value;
-  if (Object.hasOwn(omissions, value)) return value as keyof typeof omissions;
+  if (
+    value === "classic" ||
+    value === "managed" ||
+    value === "revised" ||
+    value === "transit-only" ||
+    value === "services-only" ||
+    isOmission(value)
+  )
+    return value;
   throw Error("unknown experiment");
 }
 export function simulate(
   { seed, lineup, variant = "baseline" }: Fixture,
   withCouncil = false,
-  experiment: Experiment = "managed",
+  experiment: Experiment = "revised",
 ) {
+  const remove = isOmission(experiment);
+  const drop = remove ? omissions[experiment] : undefined;
+  const policies = remove ? (experiment.startsWith("probe-") ? "managed" : "classic") : experiment;
   const world = createWorld(
     lineup.map((_, i) => mkSeatId(i)),
     seed,
@@ -106,7 +127,7 @@ export function simulate(
     const plans = world.cities.map((c) => {
       const policy = required(lineup[c.id]);
       const cautious = (variant === "cautious" || variant === "faceoff") && policy === "balanced";
-      const original = strategy(world, c, policy, cautious, experiment === "managed");
+      const original = strategy(world, c, policy, cautious, policies);
       const p = council ? respond(world, c, policy, council, original, cautious) : original;
       if (policy === "transit" && p.kind === "plan") {
         if (variant === "no-transport" || variant === "faceoff")
@@ -116,10 +137,8 @@ export function simulate(
           );
         if (variant === "no-flats") p.orders = p.orders.filter((o) => o.id !== "flats");
       }
-      if (p.kind === "plan" && experiment !== "managed" && experiment !== "classic") {
-        const drop = omissions[experiment];
-        if (drop.policy === policy) p.orders = p.orders.filter((o) => !drop.ids.includes(o.id));
-      }
+      if (p.kind === "plan" && drop?.policy === policy)
+        p.orders = p.orders.filter((o) => !drop.ids.includes(o.id));
       const q = quote(world, c, p);
       if (!q.ok) throw Error(`${seed}: ${q.reason}`);
       counts[c.id] = (counts[c.id] ?? 0) + q.orders.length;
@@ -199,16 +218,29 @@ export function simulate(
 
 if (import.meta.main) {
   const [rounds = 1, shard = 0, shards = 1] = Bun.argv.slice(2).map(Number);
+  if (
+    ![rounds, shard, shards].every(Number.isSafeInteger) ||
+    rounds < 1 ||
+    shard < 0 ||
+    shard >= shards
+  )
+    throw Error("Expected positive rounds and a shard index in [0, shards)");
   const mode = Bun.argv[6] ?? "original";
   if (!["original", "council"].includes(mode)) throw Error("unknown mayor policy mode");
-  const experiment = experimentFor(Bun.argv[7] ?? "managed");
+  const experiment = experimentFor(Bun.argv[7] ?? "revised");
   const group = Bun.argv[5] ?? "baseline";
-  if (!["baseline", "controls", "faceoff", "eight", "growth", "holdout"].includes(group))
+  if (
+    !["baseline", "controls", "faceoff", "eight", "growth", "specialists", "holdout"].includes(
+      group,
+    )
+  )
     throw Error("unknown fixture group");
   const scheduled: Fixture[] =
     group === "controls"
       ? controls(rounds)
       : fixtures(rounds, group === "holdout" ? 4 : 0).flatMap((f): Fixture[] => {
+          if (group === "specialists" && !f.lineup.some((s) => s === "transit" || s === "services"))
+            return [];
           if (group === "growth" && !f.lineup.includes("growth")) return [];
           if (
             (group === "eight" || group === "holdout" || group === "faceoff") &&

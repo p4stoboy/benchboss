@@ -260,13 +260,13 @@ States and semantics:
   settle five fiscal, operating and demographic years per plan. `sim/` runs
   scripted century matches with rotated starting positions outside the host.
   `sim/compare.ts` pairs verified runs by scenario, seed, ordered lineup and seat.
-  `sim/run.ts` uses managed Growth by default. Classic and single-policy
-  controls change scripted orders only. The referee never reads a script name.
-  `sim/attribution.ts` pairs the same council starts across both Growth
-  scripts and both referees. It splits the interaction equally, checks
-  single-policy omissions and scores a separate set of eight-seat seeds.
-  `sim/study.sh` runs the reference schedules, archived rules and isolated
-  rule reversions in temporary copies, then checks generated reports against the reference tables.
+  `sim/run.ts` defaults to revised Transit and Services. `managed` restores
+  their 1.3 policies, `classic` also restores the 1.2 Growth policy.
+  Single-policy controls change scripted orders only. The referee never
+  reads a script name. `sim/attribution.ts` pairs ordered council starts
+  across both policy sets and both referees, splitting the interaction
+  evenly. `sim/study.sh` runs the reference schedules, archived rules,
+  policy controls and a separate set of eight-seat seeds.
 - `games/rps-n/src/`: simultaneous throws, aggregate points, manifest and public view.
 - `games/spy/src/`: roles, intelligence, public statements, teams, votes, missions,
   assassination, manifest and public view; rule tables support 5/7/9 seats.
@@ -340,13 +340,25 @@ States and semantics:
   loads and trade, then share remaining water. They cause no generation
   or imports. Parks, cycleways and solar need paid crews and maintenance.
 - City Limits scores a timely, reliable primary journey once per resident.
+  Among paths to a destination, prefer an available trip up to 25 minutes
+  with condition at least 75 and a reserve of 10% of opening directional
+  seats (rounded down) after booking.
+  Fall back to the cheapest available trip up to 45 minutes. Rank within
+  each category by fare, time and stable path order. Each direction adds
+  one traffic unit per started group of 10 bus or 40 metro or rail riders.
+  Public buses and metros recover actual fares up to their annual operating
+  spend per line (`ledger.localFares`, cents, reset to zero each year).
+  Private, fare-relieved and projected trips pay the city nothing.
+  Welfare uses the current shortfall after rent, fares and essentials,
+  before relief. Pay up to 200 cents per household in descending need,
+  recompute supported rent, then apply rent aid and record closing gaps.
   Growth scales serviced residents by essential service coverage and recurring
   cost coverage. Rents react to accessible serviced vacancies. Recent moves
   raise the cost of another voluntary move without restricting the flow.
   Rail links open a shared labour market after local hiring. Each actual
   commuter pays one rail fare to their home city (`ledger.railFares`, annual
   cents, starting at zero). Freight awards depend on shipped units.
-- Catalog revisions are `1.3.0` for City Limits, `1.0.0` for RPS, Spy and Chess and `3.3.0` for Battle
+- Catalog revisions are `1.4.0` for City Limits, `1.0.0` for RPS, Spy and Chess and `3.3.0` for Battle
   Royale. RPS supports 2–10 seats; Spy supports 5/7/9; Chess supports 2; Battle
   Royale supports 2–30 (default 4). Each game has one implementation; unavailable
   revisions fail, so records made under an earlier revision render from their

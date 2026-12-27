@@ -3,7 +3,7 @@ import { emptyCivic } from "./civic";
 import { bill } from "./infrastructure";
 import { CREDIT, type City, DEPARTMENTS, type Ledger, required, split } from "./model";
 import { orderPrice } from "./plans";
-import { RAIL_FARE } from "./transport";
+import { LOCAL_FARE, RAIL_FARE } from "./transport";
 
 export function ledger(open: number, count: number): Ledger {
   return {
@@ -38,6 +38,7 @@ export function ledger(open: number, count: number): Ledger {
     jobs: 0,
     commuters: 0,
     railFares: 0,
+    localFares: 0,
     power: 0,
     demand: 0,
     water: 0,
@@ -125,6 +126,15 @@ export function closeAccounts(city: City, year: number) {
   // A cross-city hire books exactly one rail leg. Its fare is already
   // deducted from household income. Local feeder fares stay separate.
   l.railFares = l.commuters * RAIL_FARE;
+  // Farebox receipts offset municipal operating costs on the line that
+  // carried the rider. Only live bookings increment usage, in either direction.
+  const free = city.active.find((o) => o.id === "fare_relief")?.asset;
+  l.localFares = 0;
+  for (const a of city.assets) {
+    if (a.kind !== "bus" && a.kind !== "metro") continue;
+    if (a.privateUntil > 0 || a.id === free) continue;
+    l.localFares += Math.min(a.spent, a.used * LOCAL_FARE);
+  }
   l.growthGrant = Math.max(0, l.servicedResidents - 2500) * 50;
   l.recurring =
     6 * CREDIT +
@@ -135,7 +145,8 @@ export function closeAccounts(city: City, year: number) {
     l.propertyTax +
     l.levies +
     l.exports +
-    l.railFares;
+    l.railFares +
+    l.localFares;
   l.obligations += l.upkeep + l.due + l.imports + city.tail;
   const spent = l.operating + l.programs + l.imports;
   if (spent > city.cash)

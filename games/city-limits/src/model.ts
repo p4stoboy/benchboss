@@ -182,6 +182,7 @@ export interface Ledger {
   jobs: number;
   commuters: number;
   railFares: number;
+  localFares: number;
   power: number;
   demand: number;
   water: number;

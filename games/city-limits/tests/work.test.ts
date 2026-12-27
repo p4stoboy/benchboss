@@ -205,6 +205,7 @@ describe("Household accounts", () => {
     }
   });
   it("pays aid only from funded holds while preserving eligible claims under austerity", () => {
+    let fundedCost = 0;
     for (const funded of [true, false]) {
       const { world, a, home } = fixture();
       const p = resident(world, 30);
@@ -213,7 +214,7 @@ describe("Household accounts", () => {
       p.fare = p.commuteFare = 100;
       const tenant = home(a, 0, p);
       const unemployed = home(a, 1, resident(world, 22));
-      unemployed.gap = 180;
+      tenant.gap = 500; // Back in work. Only rent aid is now due here.
       a.incomeTax = 12;
       a.propertyTax = 50;
       a.orders = [{ id: "rent_aid", ward: "Centre" }, { id: "welfare" }];
@@ -221,13 +222,75 @@ describe("Household accounts", () => {
       accounts(world);
       expect(tenant.affordable).toBe(funded);
       expect(tenant.rent).toBe(funded ? 308 : 325);
-      expect(unemployed.income).toBe(funded ? 180 : 0);
-      expect(a.ledger.programs).toBe(funded ? 197 : 0);
-      expect(a.ledger.obligations).toBe(197);
+      expect(tenant.income).toBe(p.wage - p.tax);
+      expect(unemployed.income > 0).toBe(funded);
+      expect(unemployed.gap).toBeGreaterThan(0);
+      if (funded) fundedCost = unemployed.income + 325 - tenant.rent;
+      expect(a.ledger.programs).toBe(funded ? fundedCost : 0);
+      expect(a.ledger.obligations).toBe(fundedCost);
       expect(a.ledger.incomeTax).toBe(120);
       expect(a.ledger.propertyTax).toBe(100);
       expect(p.wage - p.tax - p.commuteFare).toBe(780);
     }
+  });
+  it("uses this year's rent, fares and dependents even when the previous gap is zero", () => {
+    const { world, a, b, home } = fixture();
+    const family = (city: City) => {
+      const parent = resident(world, 32);
+      parent.job = city.id;
+      parent.wage = 1100;
+      const child = resident(world, 8);
+      child.fare = 100;
+      city.propertyTax = 50;
+      return home(city, 0, parent, child);
+    };
+    const recipient = family(a);
+    const control = family(b);
+    a.orders = a.active = [{ id: "welfare" }];
+    accounts(world);
+    expect(control.gap).toBeGreaterThan(0);
+    expect(recipient.gap).toBe(0);
+    expect(recipient.income - control.income).toBe(control.gap);
+    expect(a.ledger.programs).toBe(control.gap);
+    expect(a.ledger.propertyTax).toBe(b.ledger.propertyTax);
+    expect(a.ledger.incomeTax).toBe(b.ledger.incomeTax);
+  });
+  it("reassesses supported rent after paying benefits and records the residual need", () => {
+    const { world, a, b, home } = fixture();
+    const supported = (city: City) => {
+      const worker = resident(world, 30);
+      worker.job = city.id;
+      worker.wage = 600;
+      const h = home(city, 0, worker);
+      h.home = "public";
+      return h;
+    };
+    const recipient = supported(a);
+    const control = supported(b);
+    a.active = a.orders = [{ id: "welfare" }, { id: "rent_aid", ward: "Centre" }];
+    accounts(world);
+    expect(control.gap).toBeGreaterThan(0);
+    expect(recipient.income - control.income).toBe(control.gap);
+    expect(recipient.rent).toBeGreaterThan(control.rent);
+    expect(recipient.gap).toBe(recipient.rent - control.rent);
+    expect(a.ledger.programs).toBe(control.gap);
+    expect(a.ledger.propertyTax).toBe(0);
+  });
+  it("spends a scarce welfare budget on the largest current deficits before smaller stale claims", () => {
+    const { world, a, home } = fixture();
+    const minor = home(a, 0, resident(world, 30));
+    minor.home = "none";
+    minor.gap = 10000;
+    const claims = Array.from({ length: 600 }, () => home(a, 0, resident(world, 30)));
+    a.households.reverse();
+    a.active = a.orders = [{ id: "welfare" }];
+    accounts(world);
+    expect(minor.rent).toBe(0);
+    expect(minor.income).toBe(0);
+    expect(required(claims[0]).income).toBeGreaterThan(0);
+    expect(required(claims.at(-1)).income).toBe(0);
+    expect(a.ledger.programs).toBe(claims.reduce((total, h) => total + h.income, 0));
+    expect(a.ledger.programs).toBe(a.ledger.obligations);
   });
 });
 

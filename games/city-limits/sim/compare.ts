@@ -93,7 +93,7 @@ export function compare(
   first: Game[],
   second: Game[],
   rounds = 4,
-  revisions: readonly [string, string] = ["1.2.0", "1.3.0"],
+  revisions: readonly [string, string] = ["1.3.0", "1.4.0"],
 ) {
   if (!revisions.every((v) => /^\d+\.\d+\.\d+$/.test(v))) throw Error("Invalid revision labels");
   const all = paired(first, second, rounds);
@@ -109,9 +109,9 @@ export function compare(
     "",
     `${revisions.join(" → ")} across ${first.length} paired matches and ${all.length} paired city histories. Each pair has the same scenario, seed and seat order. Counts include reversed seats and are correlated.`,
     "",
-    ...(revisions[0] === "1.2.0" && revisions[1] === "1.3.0"
+    ...(revisions[0] === "1.3.0" && revisions[1] === "1.4.0"
       ? [
-          "The standard study changes the referee and Growth policy together. See [the attribution study](ATTRIBUTION.md) for separate council comparisons.",
+          "The standard study changes the referee and the Transit and Services policies together. See [the attribution study](ATTRIBUTION.md) for separate council comparisons.",
           "",
         ]
       : []),

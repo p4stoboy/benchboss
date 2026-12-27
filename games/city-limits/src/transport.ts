@@ -1,6 +1,7 @@
-import type { Asset, Ward, World } from "./model";
+import { type Asset, type Ward, type World, required } from "./model";
 
 export const RAIL_FARE = 100;
+export const LOCAL_FARE = 100;
 
 // These seats last one operating year. Each passenger consumes every leg of a
 // recurring round trip, including any shared terminal bottlenecks.
@@ -24,7 +25,7 @@ interface Edge {
   fare: number;
   regional: boolean;
   seats: Seats[];
-  origin?: Ward;
+  vehicle?: { origin: Ward; capacity: number; boardings: number };
   link?: Asset;
 }
 export interface Trip {
@@ -47,8 +48,10 @@ function available(path: Trip) {
   return true;
 }
 
-// Reuse a sorted set of simple paths. Exhausted legs can never refill during
-// the booking pass. Keep the full list for the separate accessibility test.
+// Prefer a trip of at most 25 minutes with every leg and terminal in at
+// least 75% condition and at least its reserve left AFTER this booking.
+// Within each tier keep fare, time and stable link order. Fall back to
+// any available path up to 45 minutes when no reliable route remains.
 export function journey(
   routes: Routes,
   city: number,
@@ -57,7 +60,9 @@ export function journey(
   to: number,
 ): Trip | undefined {
   if (city === destination && from === to) return walk;
-  return routes.paths[pair(node(city, from), node(destination, to))]?.find(available);
+  const choices = routes.paths[pair(node(city, from), node(destination, to))];
+  if (!choices) return;
+  return choices.find(wouldQualify) ?? choices.find(available);
 }
 
 export function reach(routes: Routes, city: number, from: number, destination: number, to: number) {
@@ -72,10 +77,17 @@ export function corridor(routes: Routes, city: number, from: number, to: number)
 }
 
 export function book(trip: Trip) {
+  // Each live directional link starts empty every year. Each group of ten
+  // bus passengers or forty metro/rail passengers starts one vehicle at
+  // its first boarding. Cycleways and projections create no traffic.
   if (!available(trip)) return false;
   for (const leg of trip.legs) {
     for (const quota of leg.seats) quota.remaining--;
-    if (leg.origin) leg.origin.traffic++;
+    const { vehicle } = leg;
+    if (vehicle) {
+      if (vehicle.boardings % vehicle.capacity === 0) vehicle.origin.traffic++;
+      vehicle.boardings++;
+    }
     if (leg.link) {
       leg.link.used++;
       if (leg.link.privateUntil > 0) leg.link.balance += leg.fare;
@@ -84,17 +96,24 @@ export function book(trip: Trip) {
   return true;
 }
 
-// Check immediately after a successful booking. The final seats on a busy
-// route still deliver the service but have no slack to absorb disruptions.
 // A local walk has no quotas. Each rail trip uses the line and both stations.
-export function qualifies(trip: Trip): boolean {
+function reliable(trip: Trip, pending: 0 | 1): boolean {
   if (trip.time > 25) return false;
   for (const leg of trip.legs) {
     for (const q of leg.seats) {
-      if (q.condition < 75 || q.remaining < q.reserve) return false;
+      if (q.condition < 75 || q.remaining - pending < q.reserve) return false;
     }
   }
   return true;
+}
+
+export function wouldQualify(trip: Trip): boolean {
+  return reliable(trip, 1);
+}
+
+// Call immediately after booking, when the reservation is already deducted.
+export function qualifies(trip: Trip): boolean {
+  return reliable(trip, 0);
 }
 
 // A readiness projection starts with post-commute seats and has no right to
@@ -171,7 +190,7 @@ export function routes(world: World): Routes {
       }
       if (!["cycleway", "bus", "metro"].includes(a.kind)) continue;
       const walking = a.kind === "cycleway";
-      const fare = walking || a.id === relief ? 0 : a.privateUntil > 0 ? 200 : 100;
+      const fare = walking || a.id === relief ? 0 : a.privateUntil > 0 ? 200 : LOCAL_FARE;
       const minutes = walking ? 20 : a.kind === "bus" ? 15 : 10;
       for (const reverse of [false, true]) {
         const capacity = reverse ? a.reverseSlots : a.slots;
@@ -186,7 +205,13 @@ export function routes(world: World): Routes {
           fare,
           regional: false,
           seats: [quota(capacity, a.condition)],
-          origin: walking ? undefined : city.wards[ward],
+          vehicle: walking
+            ? undefined
+            : {
+                origin: required(city.wards[ward]),
+                capacity: a.kind === "bus" ? 10 : 40,
+                boardings: 0,
+              },
           link: a,
         });
         if (!walking && Math.abs(a.to - a.ward) !== 2) corridors[pair(from, to)] = true;
@@ -212,7 +237,7 @@ export function routes(world: World): Routes {
           start.depart,
           end.arrive,
         ],
-        origin: city.wards[start.ward],
+        vehicle: { origin: required(city.wards[start.ward]), capacity: 40, boardings: 0 },
         link: a,
       });
     }
