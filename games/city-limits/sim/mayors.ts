@@ -1,5 +1,5 @@
 import { type Council, type CouncilRecord, mailFor, silence } from "../src/council";
-import { type Offer, offerFor } from "../src/interests";
+import { type Offer, eligible, offersFor } from "../src/interests";
 import {
   CREDIT,
   type City,
@@ -21,7 +21,7 @@ export function speak(world: World, c: City, policy: Strategy): Council {
   const text =
     policy === "services" || policy === "balanced" ? clinic : policy === "transit" ? rail : null;
   return {
-    statement: `We have ${c.ledger.civic.unsolved} open cases and ${c.ledger.jobs} local jobs.`,
+    statement: text ?? "",
     letters: pair && text ? [{ to: pair.seat, text }] : [],
   };
 }
@@ -32,10 +32,17 @@ function interested(c: City, policy: Strategy, offer: Offer) {
       return ["growth", "industry", "balanced", "transit"].includes(policy);
     case "freight":
       return ["industry", "balanced"].includes(policy) && c.factories >= 160;
+    case "battery":
+      return policy === "industry";
     case "solar":
-      return ["green", "growth"].includes(policy) || c.ledger.demand > c.ledger.power;
+      return (
+        c.assets.some((a) => a.kind === "solar") &&
+        (["green", "growth"].includes(policy) || c.ledger.demand > c.ledger.power)
+      );
     case "grid":
       return policy === "austerity" || c.ledger.power > 1.2 * c.ledger.demand;
+    case "compute":
+      return policy === "industry" && c.ledger.demand === c.ledger.power;
     case "clinic":
       return policy === "austerity" || c.wards.every((w) => w.healthPct >= 98);
   }
@@ -50,11 +57,11 @@ export function respond(
   cautious: boolean,
 ): Plan {
   if (p.kind === "caretaker") return p;
-  const offer = offerFor(world, c);
+  const offer = offersFor(world).find((o) => eligible(c, o) && interested(c, policy, o));
   const plan = {
     ...p,
     orders: [...p.orders],
-    ...(offer && interested(c, policy, offer) ? { acceptOffer: offer.id } : {}),
+    ...(offer ? { acceptOffer: offer.id } : {}),
     diary: `Open cases ${c.ledger.civic.unsolved}. Treasury ${c.cash} cents. Proposal ${offer?.name ?? "none"}.`,
   };
   const buffer = (cautious || policy === "austerity" ? 10 : policy === "balanced" ? 3 : 1) * CREDIT;

@@ -3,7 +3,7 @@ import { CATALOG } from "./catalog";
 import { civic, emptyCivic } from "./civic";
 import { closeAccounts, fund, ledger } from "./finance";
 import { asset, dispatch, exposure, initialAssets, staff } from "./infrastructure";
-import { applyContract, offerFor, settleContract } from "./interests";
+import { acceptedOffer, applyContract, settleContract } from "./interests";
 import {
   CREDIT,
   type City,
@@ -337,10 +337,11 @@ export function resolve(world: World, plans: Plan[]): Receipt[] {
     throw Error("incomplete or terminal plan");
   for (const c of world.cities) {
     const p = required(plans[c.id]);
-    c.contract = p.kind === "plan" && p.acceptOffer ? offerFor(world, c) : null;
+    c.contract =
+      p.kind === "plan" && p.acceptOffer ? (acceptedOffer(world, c, p.acceptOffer) ?? null) : null;
     if (p.kind === "plan") {
       if (p.acceptOffer !== undefined && p.acceptOffer !== c.contract?.id)
-        throw Error("private offer unavailable");
+        throw Error("offer unavailable or required research incomplete");
       if (p.diary) c.diary.push({ year: world.year + 1, text: p.diary });
     }
     c.orders = p.kind === "caretaker" ? [] : p.orders;

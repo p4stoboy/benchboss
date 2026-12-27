@@ -341,9 +341,14 @@ describe("Transport bookings", () => {
     }
     const graph = routes(world);
     expect(journey(graph, 1, 0, 2, 0)).toBeUndefined();
+    const terminals = () => world.cities.map((c) => required(c.assets[0]).used);
+    const stale = required(journey(graph, 0, 0, 1, 0));
     expect(book(required(journey(graph, 0, 0, 2, 0)))).toBe(true);
     expect(journey(graph, 0, 0, 1, 0)).toBeUndefined();
-    expect(journey(graph, 1, 0, 0, 0)).toBeDefined();
+    expect(book(stale)).toBeFalse();
+    expect(terminals()).toEqual([1, 0, 1]);
+    expect(book(required(journey(graph, 1, 0, 0, 0)))).toBeTrue();
+    expect(terminals()).toEqual([2, 1, 1]);
     required(world.cities[0]?.assets[0]).slots = 0;
     expect(journey(routes(world), 1, 0, 0, 0)).toBeUndefined();
   });

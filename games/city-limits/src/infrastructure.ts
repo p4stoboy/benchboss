@@ -1,4 +1,5 @@
 import { CATALOG } from "./catalog";
+import { activeTerms } from "./interests";
 import {
   type Asset,
   CREDIT,
@@ -295,7 +296,6 @@ export function staff(world: World) {
     const labour = localLabour(world, city);
     const operating: Record<string, Operation> = {};
     const primary: Record<string, Asset> = {};
-    const overtime = city.active.find((o) => o.id === "overtime")?.asset;
     for (const a of city.assets) {
       a.hires = 0;
       a.spent = 0;
@@ -324,7 +324,13 @@ export function staff(world: World) {
       a.used = 0;
       const capacity =
         op && op.crew !== owner.crew ? Math.floor((a.capacity * op.crew) / owner.crew) : a.capacity;
-      a.potential = potential(capacity + (a.id === overtime ? 60 : 0), owner, op);
+      const overtime =
+        a.kind === "clinic" && city.active.some((o) => o.id === "overtime" && o.asset === a.id);
+      a.potential = potential(
+        capacity + (overtime ? required(CATALOG.overtime).capacity : 0),
+        owner,
+        op,
+      );
       a.slots = a.potential;
       a.secondary = potential(CATALOG[a.kind]?.secondary ?? 0, owner, op);
     }
@@ -551,6 +557,16 @@ function prepareGrid(world: World, city: City): Grid {
         grid.requested += load.quantity * load.weight - local;
       }
     }
+  }
+  // The commercial customer can trigger imports but never consume ward
+  // emergency backup. Give it a separate priority between school and transit.
+  const contract = activeTerms(city, world.year);
+  if (contract?.type === "compute") {
+    grid.tiers.splice(4, 0, tierLoads());
+    grid.requested += contract.units;
+    request(4, 0, contract.units, 1, (delivered) => {
+      city.ledger.privateRevenue = delivered * contract.price;
+    });
   }
   return grid;
 }

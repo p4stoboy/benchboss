@@ -26,6 +26,26 @@ function setup() {
 }
 
 describe("Municipal operations under pressure", () => {
+  it("applies each funded overtime order to its own clinic and expires it after the term", () => {
+    const { world, city, price } = setup();
+    const clinics = city.assets.filter((a) => a.kind === "clinic");
+    const selected = clinics.slice(0, 2);
+    const orders = selected.map(({ id }) => ({ id: "overtime", asset: id }));
+    const plan = { kind: "plan", budgets: "auto", message: "", orders } as const;
+    const quoted = price(plan);
+    const years = resolve(world, [{ ...plan, orders: quoted.orders }, caretaker]);
+    for (const receipt of years.filter((r) => r.city === city.id)) {
+      expect(receipt.ledger.programs).toBe(quoted.annual);
+      expect(receipt.funded).toEqual(["overtime", "overtime"]);
+    }
+    for (const clinic of selected) expect(clinic.slots).toBeGreaterThan(clinic.capacity);
+    for (const clinic of clinics.slice(2))
+      expect(clinic.slots).toBeLessThanOrEqual(clinic.capacity);
+
+    resolve(world, [caretaker, caretaker]);
+    for (const clinic of selected) expect(clinic.slots).toBeLessThanOrEqual(clinic.capacity);
+  });
+
   it("covers the legacy bill before splitting scarce auto funds between new sites", () => {
     const { city, primary, expansion, open } = setup();
     const second = asset("second", "substation", 1);

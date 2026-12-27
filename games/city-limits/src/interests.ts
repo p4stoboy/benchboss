@@ -1,64 +1,11 @@
-import { type City, RETAIL_ORDER, type World, draw, required } from "./model";
-
-const sponsors = [
-  {
-    kind: "market",
-    name: "Traders' Guild",
-    site: "shops",
-    first: 1,
-    last: 40,
-    cost: 6000,
-    orders: 60,
-  },
-  {
-    kind: "freight",
-    name: "Foundry Freight",
-    site: "factory",
-    first: 1,
-    last: 65,
-    cost: 9600,
-    cap: 300,
-    price: 60,
-  },
-  {
-    kind: "clinic",
-    name: "Meridian Health",
-    site: "clinic",
-    first: 16,
-    last: 100,
-    cost: 0,
-    cap: 120,
-    share: 20,
-    price: 100,
-  },
-  {
-    kind: "grid",
-    name: "Reserve Power",
-    site: "gas_plant",
-    first: 36,
-    last: 100,
-    cost: 0,
-    cap: 250,
-    share: 10,
-    price: 50,
-  },
-  {
-    kind: "solar",
-    name: "Solstice Storage",
-    site: "solar",
-    first: 51,
-    last: 100,
-    cost: 5000,
-    cap: 120,
-    share: 4,
-  },
-] as const;
-type Sponsor = (typeof sponsors)[number];
+import { type City, type World, draw, required } from "./model";
+import { type Sponsor, sponsors } from "./sponsors";
 
 export interface Offer {
   id: string;
-  kind: Sponsor["kind"];
+  kind: string;
   name: string;
+  requires: string | null;
   start: number;
   end: number;
   terms: string;
@@ -66,77 +13,84 @@ export interface Offer {
   maxRevenue: number;
 }
 
-function exchange(s: Sponsor): string {
-  switch (s.kind) {
-    case "market":
-      return `Pay ${s.cost} cents for ${s.orders} additional shop orders before capacity limits.`;
-    case "freight":
-      return `Pay ${s.cost} cents and earn ${s.price} cents per filled factory job, up to ${s.cap} jobs.`;
-    case "clinic":
-    case "grid": {
-      const unit = s.kind === "clinic" ? "staffed clinic places" : "operable gas units";
-      return `Withhold 1 in ${s.share} ${unit} per site from city use, up to ${s.cap} citywide, for ${s.price} cents each.`;
-    }
-    case "solar":
-      return `Pay ${s.cost} cents to add 1/${s.share} of each solar plant's usable capacity, up to ${s.cap} extra units citywide.`;
+function exchange(t: Sponsor["terms"]): string {
+  if (t.type === "compute")
+    return `Request ${t.units} power after schools and before transit. Earn ${t.price} cents per unit delivered. Generation and imports carry their usual costs.`;
+  const site = t.site.replaceAll("_", " ");
+  switch (t.type) {
+    case "demand":
+      return `Pay ${t.cost} cents for ${t.units} additional ${site} orders before capacity, power and hiring limits.`;
+    case "delivery":
+      return `Pay ${t.cost} cents and earn ${t.price} cents per ${site} unit used, up to ${t.cap} units.`;
+    case "lease":
+      return `Withhold 1 in ${t.divisor} operable ${site} places per site, up to ${t.cap} citywide. Earn ${t.price} cents each.`;
+    case "expand":
+      return `Pay ${t.cost} cents to add 1/${t.divisor} of each site's usable ${site} capacity, up to ${t.cap} extra units before dispatch.`;
   }
 }
 
-// Quotation sees the checkpoint with an empty roster. Resolution sees
-// restored households. Neither eligibility nor the draw depends on them.
-export function offerFor(world: World, city: City): Offer | null {
-  const start = world.year + 1;
-  if (start > 96 || start % 5 !== 1 || draw(world.seed, start, 150, city.id) % 4 === 0) return null;
-  const eligible = sponsors.filter(
-    (s) =>
-      s.first <= start &&
-      s.last >= start &&
-      city.assets.some((a) => a.kind === s.site && a.condition > 0),
-  );
-  if (!eligible.length) return null;
-  const s = required(eligible[draw(world.seed, start, 151, city.id) % eligible.length]);
+function publish({ kind, name, requires, terms }: Sponsor, start: number): Offer {
   return {
-    id: `${city.id}-${start}-${s.kind}`,
-    kind: s.kind,
-    name: s.name,
+    id: `${start}-${kind}`,
+    kind,
+    name,
+    requires,
     start,
     end: start + 4,
-    terms: `Annual terms. ${exchange(s)}`,
-    cost: s.cost,
-    maxRevenue: "price" in s ? s.price * s.cap : 0,
+    terms: `Annual terms. ${exchange(terms)}`,
+    cost: terms.cost,
+    maxRevenue:
+      "price" in terms ? terms.price * (terms.type === "compute" ? terms.units : terms.cap) : 0,
   };
 }
 
-function active(city: City, year: number) {
-  const c = city.contract;
-  if (!c || year < c.start || year > c.end) return;
-  return required(sponsors.find((s) => s.kind === c.kind));
+// Neither the roster nor anyone's research or pending decisions affect
+// publication. Draw a company separately from the chance of a quiet term.
+export function offersFor(world: Pick<World, "year" | "seed">): Offer[] {
+  const start = world.year + 1;
+  if (start > 96 || start % 5 !== 1 || draw(world.seed, start, 150, 0) % 2) return [];
+  const pool = sponsors.filter((s) => s.first <= start && start <= s.last);
+  const choice = pool[draw(world.seed, start, 151, 0) % pool.length];
+  return choice ? [publish(choice, start)] : [];
 }
 
-// Staff recalculates potential each year. Dispatch sees only the city's
-// retained capacity. No changes persist in the underlying asset.
+export function eligible(city: City, offer: Offer): boolean {
+  return offer.requires === null || city.topics.includes(offer.requires);
+}
+
+export function acceptedOffer(world: World, city: City, id: string) {
+  return offersFor(world).find((o) => o.id === id && eligible(city, o));
+}
+
+export function activeTerms(city: City, year: number) {
+  const c = city.contract;
+  if (!c || year < c.start || year > c.end) return;
+  return required(sponsors.find((s) => s.kind === c.kind)).terms;
+}
+
+// Annual staffing reconstructs potential. Never compound a lease or expansion
+// and never edit the permanent capacity or the underlying crew schedule.
 export function applyContract(city: City, year: number): void {
-  const s = active(city, year);
-  if (!s || s.kind === "freight") return;
-  if (s.kind === "market") {
-    city.spending += s.orders * RETAIL_ORDER;
-    return;
-  }
+  const t = activeTerms(city, year);
+  if (t?.type !== "expand" && t?.type !== "lease") return;
   let units = 0;
   for (const a of city.assets) {
-    if (a.kind !== s.site) continue;
-    const change = Math.min(s.cap - units, Math.floor(a.potential / s.share));
-    a.potential += s.kind === "solar" ? change : -change;
+    if (a.kind !== t.site) continue;
+    const change = Math.min(t.cap - units, Math.floor(a.potential / t.divisor));
+    a.potential += t.type === "expand" ? change : -change;
     a.slots = a.potential;
     units += change;
-    if (units === s.cap) break;
+    if (units === t.cap) break;
   }
-  if (s.kind !== "solar") city.ledger.privateRevenue = units * s.price;
+  if (t.type === "lease") city.ledger.privateRevenue = units * t.price;
 }
 
 export function settleContract(city: City, year: number): void {
-  const s = active(city, year);
-  if (!s) return;
-  city.ledger.privateCost = s.cost;
-  if (s.kind === "freight") city.ledger.privateRevenue = Math.min(s.cap, city.factories) * s.price;
+  const t = activeTerms(city, year);
+  if (!t) return;
+  city.ledger.privateCost = t.cost;
+  if (t.type === "delivery") {
+    const units = city.assets.reduce((sum, a) => sum + (a.kind === t.site ? a.used : 0), 0);
+    city.ledger.privateRevenue = Math.min(t.cap, units) * t.price;
+  }
 }

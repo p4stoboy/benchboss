@@ -69,6 +69,47 @@ describe("City Limits v1", () => {
     expect(initial.state.world.year).toBe(0);
     expect(a.state.world.cities[0]?.message).toBe("");
   });
+  it("shows only public standings to rivals and spectators while the owner sees their records", () => {
+    const game = plugin.makeGame();
+    const initial = planning(session());
+    const sealed = step(initial, { kind: "callTool", tool, seat: mayor, input: plan }).session;
+    const settled = step(sealed, { kind: "commitDefault", seat: other }).session.state;
+    const city = required(settled.world.cities[0]);
+    const exact = required(game.score(settled)[mayor]);
+    const rival = game.observe(settled, other);
+    expect(rival.publicState.cities[0]).toEqual({
+      seat: mayor,
+      score: Number(exact.toFixed(2)),
+      message: plan.message,
+      contract: null,
+    });
+    const owner = game.observe(settled, mayor);
+    expect(owner.publicState).toEqual(rival.publicState);
+    expect(owner.privateState).toMatchObject({
+      people: required(settled.census[0]).people,
+      cash: city.cash,
+      averageScore: exact,
+      score: city.score,
+      ratings: city.ratings,
+      orders: plan.orders,
+      ledger: city.ledger,
+    });
+
+    // Vary private details after settlement without changing the public result.
+    const altered = structuredClone(settled);
+    const hidden = required(altered.world.cities[0]);
+    hidden.orders = [];
+    hidden.cash++;
+    hidden.ledger.jobs++;
+    hidden.ledger.civic.crimes++;
+    hidden.ratings.fill(0);
+    hidden.topics.push("Energy");
+    required(hidden.wards[0]).rent++;
+    required(altered.census[0]).people++;
+    expect(game.observe(altered, mayor).privateState).not.toEqual(owner.privateState);
+    expect(game.observe(altered, other)).toEqual(rival);
+    expect(plugin.publicView(altered)).toEqual(plugin.publicView(settled));
+  });
   it("charges semantic retries, defaults on exhaustion and times out the other seat exactly once", () => {
     let s = planning(step(session(), { kind: "advanceTime", at: 0 }).session);
     const input = { ...plan, orders: [{ id: "study", topic: "Applied science" }] };
@@ -150,6 +191,10 @@ describe("City Limits v1", () => {
       expect(s.state.census[c.city]?.people).toBe(c.snapshots.at(-1)?.[1]);
     }
     expect(plugin.makeGame().legalActions(s.state, mayor)).toEqual([]);
+    expect(plugin.makeGame().observe(s.state, mayor).publicState.offers).toEqual([]);
+    expect(plugin.publicView(s.state).blocks).toContainEqual(
+      expect.objectContaining({ title: "Annual accounts", rows: expect.any(Array) }),
+    );
     expect(publicFrames(s).length).toBeGreaterThan(20);
     expect(verifyPluginReplay({ plugin, config: s.config, seed, log }).ok).toBeTrue();
     expect(

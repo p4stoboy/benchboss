@@ -1,7 +1,7 @@
 import { isPlainDataRecord, validateSchema } from "@benchboss/protocol";
 import { CATALOG, LIMITS, TOPICS, type Target } from "./catalog";
 import { bill, asset as createAsset } from "./infrastructure";
-import { offerFor } from "./interests";
+import { acceptedOffer } from "./interests";
 import {
   type Asset,
   CREDIT,
@@ -290,9 +290,9 @@ export function quote(
   if (
     input.kind === "plan" &&
     input.acceptOffer !== undefined &&
-    input.acceptOffer !== offerFor(world, city)?.id
+    !acceptedOffer(world, city, input.acceptOffer)
   )
-    return reject("private offer unavailable");
+    return reject("offer unavailable or required research incomplete");
   if (
     input.kind === "plan" &&
     input.budgets !== "auto" &&

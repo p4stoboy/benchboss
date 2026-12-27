@@ -205,7 +205,7 @@ export function report(matches: Game[], rounds: number) {
       "",
       "## Council and civic activity",
       "",
-      "Totals over baseline starts only. Agreements count signatories. Open cases are measured at year 100. Outreach counts funded city-years. Net payments are sponsor receipts less dues, in credits.",
+      "Totals over baseline starts only. Offers count public listings per mayor, including locked proposals. Agreements count signatories. Open cases are measured at year 100. Outreach counts funded city-years. Net payments are sponsor receipts less dues, in credits.",
       "",
       "| Script | Letters | Diary entries | Agreements | Offers | Signed | Net payments | Outreach | Crimes | Solved | Open | Fires | Contained |",
       "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",

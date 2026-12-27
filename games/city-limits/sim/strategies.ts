@@ -281,6 +281,10 @@ const revised = {
   },
 };
 
+// Rail intentions are voluntary messages from the last settled plan.
+const railInterest = "Looking for a rail partner.";
+const railStation = "Our station is available for a rail pact.";
+
 // Scripted fixtures only. Candidates are checked against the same opening quote
 // as a submitted plan. No script reads another player's pending commitment.
 export function strategy(
@@ -481,9 +485,13 @@ export function strategy(
     candidates.push("retrofit");
   if (c.ledger.demand > c.ledger.power) candidates.unshift("solar");
   if (name === "transit" && specialist && !has("station")) {
-    if (pair?.assets.some((a) => a.kind === "station")) candidates.unshift("station");
+    if (pair?.message === railStation) candidates.unshift("station");
   }
-  if (name === "balanced" && turn === 3 && (!responsive || pair?.topics.includes("Transit")))
+  if (
+    name === "balanced" &&
+    turn === 3 &&
+    (!responsive || pair?.message === railInterest || pair?.message === railStation)
+  )
     candidates.unshift("station");
   let spent = 0;
   for (const kind of candidates) {
@@ -536,5 +544,7 @@ export function strategy(
     if (worst && worst.healthPct >= 0 && worst.healthPct < 70)
       add({ id: "field_clinic", ward: loc(worst.id) }, cashBuffer);
   }
+  if ((name === "transit" || name === "balanced") && c.topics.includes("Transit"))
+    return { ...plan, message: has("station") ? railStation : railInterest };
   return plan;
 }

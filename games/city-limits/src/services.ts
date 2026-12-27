@@ -135,7 +135,7 @@ function rooms(city: City) {
         school.push(p);
         break;
       case "library":
-        school.push({ id: p.id, ward: p.ward, left: asset.secondary });
+        school.push(place(asset, asset.secondary));
         culture.push(p);
         break;
       case "childcare":

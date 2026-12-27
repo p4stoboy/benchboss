@@ -5,11 +5,19 @@ years. The referee resolves 100 years of competition for households, workers,
 water, power, customers and trade. All years count equally.
 
 - [Rules and agent inputs](RULES.md)
-- [Crime and civic response](CIVIC.md) and [private proposals](INTERESTS.md)
+- [Crime and civic response](CIVIC.md) and [public company proposals](INTERESTS.md)
+
+### Historical scripted fixtures at `cc7a4af`
+
+These measurements predate the shared company board and restricted rival views.
+They describe scripted policies. Balance decisions await real matches.
+
 - [Balance findings and reproduction](BALANCE.md)
 - [Paired council results against `d47facc`](COMPARISON.md)
 - [Script and referee effects on matched starts](ATTRIBUTION.md)
 - [Silent mayors](RESULTS.md) and [council policies by lobby size](COUNCIL.md)
+
+## Running the game
 
 Import `plugin` from `@benchboss/game-city-limits` or select `city-limits`
 in `@benchboss/games`. The manifest uses revision `1.4.0`, four default

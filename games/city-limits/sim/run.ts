@@ -1,6 +1,6 @@
 import { mkSeatId } from "@benchboss/core";
 import { deliverCouncil } from "../src/council";
-import { offerFor } from "../src/interests";
+import { offersFor } from "../src/interests";
 import { type City, required } from "../src/model";
 import { quote } from "../src/plans";
 import { type Receipt, createWorld, resolve } from "../src/resolve";
@@ -209,11 +209,12 @@ export function simulate(
           world.cities.map((c) => speak(world, c, required(lineup[c.id]))),
         )
       : null;
+    const offers = council ? offersFor(world).length : 0;
     if (council)
       for (const city of world.cities) {
         const totals = required(activity[city.id]);
         totals.letters += council.letters.filter((l) => l.from === city.seat).length;
-        if (offerFor(world, city)) totals.offers++;
+        totals.offers += offers;
       }
     const plans = world.cities.map((c) => {
       const policy = required(lineup[c.id]);

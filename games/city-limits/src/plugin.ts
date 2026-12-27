@@ -1,7 +1,8 @@
-import type { SpectatorView } from "@benchboss/protocol";
+import type { SpectatorBlock, SpectatorView } from "@benchboss/protocol";
 import type { GamePlugin } from "@benchboss/referee";
 import { silence } from "./council";
-import { type CityState, average, makeCityLimits, manifest, phase, ready } from "./game";
+import { type CityState, average, makeCityLimits, manifest, overview, phase, ready } from "./game";
+import { offersFor } from "./interests";
 import { CREDIT, WARDS, required } from "./model";
 import { outcomes } from "./population";
 
@@ -32,119 +33,30 @@ export function publicView(s: CityState): SpectatorView {
       {
         kind: "table",
         title: "Cities",
-        columns: ["Seat", "Score", "Population", "Jobs", "Credits", "Arrears", "Research"],
-        rows: cities.map((c) => [
-          c.seat,
-          display(average(c, year)),
-          required(s.census[c.id]).people,
-          c.ledger.jobs,
-          display(c.cash / CREDIT),
-          display(c.arrears / CREDIT),
-          c.topics.join(", ") || "—",
-        ]),
-      },
-      {
-        kind: "table",
-        title: "Annual outcomes (%)",
-        columns: ["Seat", ...outcomes],
-        rows: cities.map((c) => [c.seat, ...c.ratings.map((x) => x / 100)]),
-      },
-      {
-        kind: "table",
-        title: "Annual civic services",
-        columns: [
-          "Year",
-          "Seat",
-          "Patrol coverage",
-          "Fire coverage",
-          "Crimes",
-          "Solved",
-          "Open",
-          "Fires",
-          "Contained",
-          "Lost demand (cents)",
-        ],
-        rows: s.receipts.map(({ year, city, ledger: { civic } }) => [
-          year,
-          required(cities[city]).seat,
-          civic.patrolCovered,
-          civic.fireCovered,
-          civic.crimes,
-          civic.solved,
-          civic.unsolved,
-          civic.fires,
-          civic.contained,
-          civic.losses,
-        ]),
-      },
-      {
-        kind: "table",
-        title: "Annual accounts",
-        columns: [
-          "Year",
-          "Seat",
-          "People",
-          "Births",
-          "Deaths",
-          "Net moves",
-          "Outside net",
-          "Jobs",
-          "Commuters",
-          "Power",
-          "Demand",
-          "Revenue",
-          "Bills",
-          "Cash",
-          "Score",
-        ],
-        rows: s.receipts.map((r) => {
-          const l = r.ledger;
+        columns: ["Seat", "Score", "Contract", "Public message"],
+        rows: cities.map((city) => {
+          const { seat, score, contract, message } = overview(city, year);
           return [
-            r.year,
-            required(cities[r.city]).seat,
-            r.people,
-            l.births,
-            l.deaths,
-            l.incoming - l.outgoing,
-            l.arrivals - l.departures,
-            l.jobs,
-            l.commuters,
-            l.power,
-            l.demand,
-            display(l.recurring / CREDIT),
-            display(l.obligations / CREDIT),
-            display(r.cash / CREDIT),
-            display(r.raw / r.year / 10000),
+            seat,
+            score,
+            contract
+              ? `${contract.name} (${contract.start}–${contract.end}) · ${contract.terms}`
+              : "—",
+            message || "—",
           ];
         }),
       },
       {
         kind: "table",
-        title: "Ward coverage",
-        columns: [
-          "Seat",
-          "Ward",
-          "Homes",
-          "Rent (cents)",
-          "Utilities %",
-          "Health %",
-          "Air load",
-          "Noise",
-          "Free sites",
-        ],
-        rows: cities.flatMap((c) =>
-          c.wards.map((w) => [
-            c.seat,
-            required(WARDS[w.id]),
-            w.market + w.supported,
-            w.rent,
-            w.utilityPct < 0 ? "—" : w.utilityPct,
-            w.healthPct < 0 ? "—" : w.healthPct,
-            w.air,
-            w.noise,
-            w.sites,
-          ]),
-        ),
+        title: "Company offers",
+        columns: ["Offer ID", "Company", "Years", "Research required", "Terms"],
+        rows: offersFor(s.world).map((o) => [
+          o.id,
+          o.name,
+          `${o.start}–${o.end}`,
+          o.requires ?? "None",
+          o.terms,
+        ]),
       },
       {
         kind: "table",
@@ -152,17 +64,7 @@ export function publicView(s: CityState): SpectatorView {
         columns: ["Year", "Seat", "Statement"],
         rows: council?.statements.map(({ from, text }) => [council.year, from, text || "—"]) ?? [],
       },
-      {
-        kind: "table",
-        title: "Last settled plan",
-        columns: ["Seat", "Orders", "Contract", "Public message"],
-        rows: cities.map((c) => [
-          c.seat,
-          c.orders.map((o) => Object.values(o).join(" ")).join(", ") || "—",
-          c.contract ? `${c.contract.name} (${c.contract.start}–${c.contract.end})` : "—",
-          c.message || "—",
-        ]),
-      },
+      ...(end ? terminalTables(s) : []),
     ],
     result: !end
       ? null
@@ -181,6 +83,143 @@ export function publicView(s: CityState): SpectatorView {
         },
   };
 }
+
+// Append private operating details only to the terminal frame. Delta replays
+// retain earlier block titles in their original order.
+function terminalTables(s: CityState): SpectatorBlock[] {
+  const { cities, year } = s.world;
+  return [
+    {
+      kind: "table",
+      title: "City accounts",
+      columns: ["Seat", "Score", "Population", "Jobs", "Credits", "Arrears", "Research"],
+      rows: cities.map((c) => [
+        c.seat,
+        display(average(c, year)),
+        required(s.census[c.id]).people,
+        c.ledger.jobs,
+        display(c.cash / CREDIT),
+        display(c.arrears / CREDIT),
+        c.topics.join(", ") || "—",
+      ]),
+    },
+    {
+      kind: "table",
+      title: "Annual outcomes (%)",
+      columns: ["Seat", ...outcomes],
+      rows: cities.map((c) => [c.seat, ...c.ratings.map((x) => x / 100)]),
+    },
+    {
+      kind: "table",
+      title: "Annual civic services",
+      columns: [
+        "Year",
+        "Seat",
+        "Patrol coverage",
+        "Fire coverage",
+        "Crimes",
+        "Solved",
+        "Open",
+        "Fires",
+        "Contained",
+        "Lost demand (cents)",
+      ],
+      rows: s.receipts.map(({ year, city, ledger: { civic } }) => [
+        year,
+        required(cities[city]).seat,
+        civic.patrolCovered,
+        civic.fireCovered,
+        civic.crimes,
+        civic.solved,
+        civic.unsolved,
+        civic.fires,
+        civic.contained,
+        civic.losses,
+      ]),
+    },
+    {
+      kind: "table",
+      title: "Annual accounts",
+      columns: [
+        "Year",
+        "Seat",
+        "People",
+        "Births",
+        "Deaths",
+        "Net moves",
+        "Outside net",
+        "Jobs",
+        "Commuters",
+        "Power",
+        "Demand",
+        "Revenue",
+        "Bills",
+        "Cash",
+        "Score",
+      ],
+      rows: s.receipts.map((r) => {
+        const l = r.ledger;
+        return [
+          r.year,
+          required(cities[r.city]).seat,
+          r.people,
+          l.births,
+          l.deaths,
+          l.incoming - l.outgoing,
+          l.arrivals - l.departures,
+          l.jobs,
+          l.commuters,
+          l.power,
+          l.demand,
+          display(l.recurring / CREDIT),
+          display(l.obligations / CREDIT),
+          display(r.cash / CREDIT),
+          display(r.raw / r.year / 10000),
+        ];
+      }),
+    },
+    {
+      kind: "table",
+      title: "Ward coverage",
+      columns: [
+        "Seat",
+        "Ward",
+        "Homes",
+        "Rent (cents)",
+        "Utilities %",
+        "Health %",
+        "Air load",
+        "Noise",
+        "Free sites",
+      ],
+      rows: cities.flatMap((c) =>
+        c.wards.map((w) => [
+          c.seat,
+          required(WARDS[w.id]),
+          w.market + w.supported,
+          w.rent,
+          w.utilityPct < 0 ? "—" : w.utilityPct,
+          w.healthPct < 0 ? "—" : w.healthPct,
+          w.air,
+          w.noise,
+          w.sites,
+        ]),
+      ),
+    },
+    {
+      kind: "table",
+      title: "Last settled plan",
+      columns: ["Seat", "Orders", "Contract", "Public message"],
+      rows: cities.map((c) => [
+        c.seat,
+        c.orders.map((o) => Object.values(o).join(" ")).join(", ") || "—",
+        c.contract ? `${c.contract.name} (${c.contract.start}–${c.contract.end})` : "—",
+        c.message || "—",
+      ]),
+    },
+  ];
+}
+
 export const plugin = {
   id: manifest.id,
   manifest,

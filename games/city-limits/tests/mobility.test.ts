@@ -4,7 +4,7 @@ import { asset } from "../src/infrastructure";
 import { resident } from "../src/migration";
 import { type City, required } from "../src/model";
 import { createWorld } from "../src/resolve";
-import { serve } from "../src/services";
+import { forecast, serve } from "../src/services";
 import { book, journey, qualifies, routes } from "../src/transport";
 import { demand, work } from "../src/work";
 
@@ -46,6 +46,18 @@ describe("Primary travel", () => {
     add("elder_care", 0);
     serve(world, routes(world));
     expect(people.every((p) => p.mobile)).toBeTrue();
+  });
+
+  it("records library education and recreation separately from projected demand", () => {
+    const { world, city, person, add } = fixture();
+    const child = person(10);
+    const library = add("library", 0);
+    const network = routes(world);
+    serve(world, network);
+    expect(child.educated && child.culture).toBeTrue();
+    expect(library.used).toBe(2);
+    forecast(city, network, [{ pupils: 1, seniors: 0, oldest: 0 }]);
+    expect(library.used).toBe(2);
   });
 
   it("keeps unmet primary demand visible even after recreation, treatment and training", () => {

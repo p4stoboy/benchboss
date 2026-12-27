@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { mkSeatId } from "@benchboss/core";
+import { CATALOG } from "../src/catalog";
 import { closeAccounts } from "../src/finance";
 import { asset } from "../src/infrastructure";
 import { resident } from "../src/migration";
@@ -162,6 +163,59 @@ describe("Hiring and production", () => {
       expect(a.ledger.programs).toBe(Math.max(0, 6 - baseline) * a.levy);
       expect(a.ledger.levies).toBe(6 * a.levy);
     }
+  });
+
+  it("requires actual baseline hires in the funded ward before hiring against a rebate", () => {
+    for (const scenario of ["short", "funded", "unfunded", "elsewhere"]) {
+      const { world, a, home, add } = fixture();
+      a.levy = 150;
+      a.baseline = 1;
+      a.orders = [{ id: "industry_subsidy", ward: "Centre" }];
+      if (scenario !== "unfunded") a.active = a.orders;
+      for (let n = 0; n < 3; n++) home(a, 0, resident(world, 28));
+      const conditional = add(a, "factory", 0, 3);
+      if (scenario !== "short") {
+        const ward = scenario === "elsewhere" ? 1 : 0;
+        if (ward) home(a, ward, resident(world, 28));
+        add(a, "factory", ward, 1);
+      }
+      demand(world);
+      // The higher offer attracts workers first, but needs the levy rebated to break even.
+      conditional.wage = 1125;
+      work(world, routes(world));
+      expect(conditional.filled).toBe(scenario === "funded" ? 2 : 0);
+      if (scenario !== "funded") expect(conditional.posts).toBe(0);
+      expect(conditional.surplus).toBeGreaterThanOrEqual(0);
+      expect(a.ledger.programs).toBe(conditional.filled * a.levy);
+    }
+  });
+
+  it("reserves the limited annual rebate for marginal hires before profitable ones", () => {
+    const { world, a, home, add } = fixture();
+    a.levy = 150;
+    a.baseline = 1;
+    a.active = a.orders = [{ id: "industry_subsidy", ward: "Centre" }];
+    const budget = required(CATALOG.industry_subsidy).price * CREDIT;
+    const limit = Math.floor(budget / a.levy);
+    const regular = add(a, "factory", 0, 5);
+    // Leave one funded hire for the second site. Giving the first regular
+    // factory a rebate ahead of that hire would strand the second site.
+    const contingent = [add(a, "factory", 0, limit - 1), add(a, "factory", 0, limit)];
+    for (let i = 0; i < limit + 10; i++) home(a, 0, resident(world, 28));
+    demand(world);
+    regular.orders = regular.slots;
+    for (const factory of contingent) {
+      factory.orders = factory.slots;
+      factory.wage = 1125;
+    }
+    work(world, routes(world));
+    expect(regular.filled).toBe(regular.slots);
+    expect(contingent.reduce((n, f) => n + f.filled, 0)).toBe(limit);
+    expect(contingent.every((f) => f.filled > 0 && f.surplus >= 0)).toBeTrue();
+    expect(contingent.every((f) => f.posts === f.filled)).toBeTrue();
+    expect(a.ledger.programs).toBeLessThanOrEqual(budget);
+    expect(a.ledger.programs).toBe(limit * a.levy);
+    expect(a.ledger.obligations).toBe(a.ledger.programs);
   });
 
   it("consolidates staffed output at one yard and trucks only the winning off-site loads", () => {

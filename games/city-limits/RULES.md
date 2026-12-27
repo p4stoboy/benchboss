@@ -9,6 +9,42 @@ seed. The wards form a ring in this order.
 Centre — Works — Heights — Harbour — Centre
 ```
 
+## What each mayor sees
+
+At each decision, `publicState` shows the year, the outside population,
+the next scheduled addition and the latest delivered council statements.
+The company board is `publicState.offers`. Every entry in
+`publicState.cities` has only the seat, average score to two decimals,
+last public message and last signed company contract. Live spectators
+see the same limited results. The terminal view includes detailed tables.
+Station availability can be inferred from legal rail partners. Signing
+a research-dependent deal reveals that the mayor qualified.
+
+Your `privateState` includes your own exact `averageScore` and current
+population in `people`, along with the following details.
+
+- The last five annual receipts in `years` (empty at the start), including
+  births, deaths, movements between cities and the pool, employment,
+  services, accounts, emergencies and scores. `ledger` is the latest year.
+- Ward demographics, housing, rents, exposure, service history, sites,
+  assets, staffing, utilisation and conditions. Individual residents and
+  future draws stay hidden.
+- Standing policies, budget shares, debts due over the next five years,
+  projects, pacts, your diary and your council mail.
+- The order catalogue, research tree, slot limits, individually feasible
+  targets, caretaker quote and the names and weights of all 14 outcomes.
+
+Your city's ratings and annual receipt ratings are in basis points in the order
+of `privateState.outcomes`. Public scores are on a 0–100 scale. The two
+decisions share the same city state. New council mail arrives between them.
+
+Asset `used` counts actual units in the last operating year. Routes and
+stations include both directions, rail pacts count departures, and libraries
+include both cultural visits and school places. These totals can exceed
+one direction or service's `slots`. Housing, grids, substations, waterworks
+and sewers pool capacity. Check ward occupancy and serviced homes for these
+assets. Their site-level `used` stays zero.
+
 ## Convene the council
 
 Every five years starting in year one, submit two decisions through
@@ -58,10 +94,14 @@ An optional `diary` of 1–1,000 code points appends a dated entry to
 later turns, including after caretaker turns. Direct mail and diaries stay
 out of public frames. The full match log discloses both after game end.
 
-During council and planning, check `privateState.offer` for a
-[dated private proposal](INTERESTS.md). Supply its exact ID in the optional
-`acceptOffer` field to accept. Otherwise it expires. Accepted terms become
-public after settlement. Council, diary and contract decisions use no order slots.
+Each term has a one-in-two chance of a [company proposal](INTERESTS.md).
+`publicState.offers` is empty or contains one offer, identical for all
+mayors in both phases. If `requires` names a technology, it must be in
+your completed `topics` before planning. New research cannot qualify you
+this turn. Supply the exact `id` as `acceptOffer` on the plan to sign.
+Any number of qualified cities may sign independently. Omission declines.
+Acceptance stays sealed until settlement. The signed deal is then public.
+Council, diary and contract decisions use no order slots.
 
 | Order type | Slots per plan | Examples |
 | --- | ---: | --- |
@@ -113,6 +153,26 @@ fields as integer basis points totalling at most 10,000. The unassigned
 share is saved. A zero share defunds its department. Any number of budget
 shares can change without consuming orders.
 
+The operating pot is the smaller of available funds and the full upkeep
+bill. A share assigns a weight within that pot. A department cannot spend
+more than its bill. Excess is redistributed among departments with positive
+shares and unpaid bills. Each department then funds sites in proportion to
+their bills. A shortfall reduces supplies, paid crew hours and maintenance.
+It can cut service and allow physical condition to deteriorate. Full funding
+still needs willing workers and power. These shares do not buy construction,
+service debt, or pay for annual programmes.
+
+| Department | Examples of assets affected |
+| --- | --- |
+| Housing | Public homes and towers |
+| Health | Clinics, hospitals, childcare and elder care |
+| Education | Schools and colleges |
+| Transport | Buses, cycleways, metros, stations and rail links |
+| Utilities | Generation, connections, waterworks and sewers |
+| Economy | Business connections, freight yards and research parks |
+| Safety | Patrols, fire crews and dispatch |
+| Culture | Libraries, parks, arts halls and arenas |
+
 ```json
 {
   "housing": 1000, "health": 2000, "education": 1500, "transport": 1500,
@@ -135,7 +195,8 @@ shares can change without consuming orders.
    public homes, towers, freight yards, substations, waterworks and sewers
    each use half a credit and five staff per year. Each park or
    cycleway uses 0.1 credit and one worker. Solar uses 0.2 credit and two workers. These facilities lose
-   condition when underfunded. Commission usable capacity limited by condition,
+   condition when underfunded. Each funded overtime order adds capacity to
+   its selected clinic for that year. Commission usable capacity limited by condition,
    funding and paid staff hours. Dispatch local backup, generation and grid
    trade. Prioritise water and sanitation, health and safety, occupied homes,
    education, transport, other services and firms. Vacant homes can reserve
@@ -147,6 +208,10 @@ shares can change without consuming orders.
 4. Private employers need orders, power, nonnegative expected margin and a
    qualified worker. Prior spending, recent hires, population, building
    completions and exports influence demand. Wages respond to vacancies.
+   An industry subsidy rebates levies only on additional factory jobs in
+   its ward above the pre-plan baseline. A hire that needs the rebate to
+   break even must wait for actual baseline hires. Those hires that need
+   the rebate take priority for the shared annual allowance.
    Fill home-ward jobs first. For other wards and active rail partners,
    match workers by qualification tier, then pay after home tax and fares,
    then shorter travel time. Each worker holds at most one job. Reserve

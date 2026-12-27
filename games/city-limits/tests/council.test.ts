@@ -159,19 +159,21 @@ describe("mayoral council", () => {
     expect(observe(later, observer)).toMatchObject({ privateState: { diary: [] } });
   });
 
-  it("keeps proposals and diary entries private, publishes only signed deals and replays the century", () => {
+  it("publishes company terms, seals replies, and replays the century without leaking diaries", () => {
     const start = step(session(), { kind: "advanceTime", at: 0 }).session;
     const game = plugin.makeGame();
-    const proposal = (s: Session, seat: SeatId) => {
-      const { privateState } = game.observe(s.state, seat);
-      return "offer" in privateState ? privateState.offer : null;
-    };
-    const buyer = required(seats.find((seat) => proposal(start, seat)));
-    const offer = required(proposal(start, buyer) ?? undefined);
-    const rival = required(seats.find((seat) => seat !== buyer));
-    expect(JSON.stringify(observe(start, rival))).not.toContain(offer.id);
+    const { offers } = game.observe(start.state, sender).publicState;
+    const offer = required(offers.find((o) => o.requires === null));
+    for (const seat of seats) {
+      const view = game.observe(start.state, seat);
+      expect(view.publicState.offers).toEqual(offers);
+      expect(view.privateState).not.toHaveProperty("offer");
+    }
     const planning = settleOthers(send(start, sender, dispatch).session);
-    expect(proposal(planning, buyer)).toEqual(offer);
+    expect(game.observe(planning.state, recipient).publicState.offers).toEqual(offers);
+    const board = JSON.stringify(plugin.publicView(planning.state));
+    expect(board).toContain(offer.id);
+    expect(board).toContain(offer.terms);
     const input = {
       kind: "plan",
       budgets: "auto",
@@ -180,23 +182,25 @@ describe("mayoral council", () => {
       diary,
       acceptOffer: offer.id,
     };
-    const sealed = step(planning, { kind: "callTool", seat: buyer, tool: "match.plan", input });
-    expect(sealed.output.ok).toBeTrue();
-    expect(JSON.stringify(observe(sealed.session, rival))).not.toContain(offer.id);
-    expect(JSON.stringify(publicFrames(sealed.session))).not.toContain(offer.name);
+    const submit = (choice: unknown) =>
+      step(planning, { kind: "callTool", seat: sender, tool: "match.plan", input: choice });
+    const sealed = submit(input);
+    const declined = submit({ kind: "caretaker" });
+    expect(sealed.output.ok && declined.output.ok).toBeTrue();
+    expect(observe(sealed.session, recipient)).toEqual(observe(declined.session, recipient));
+    expect(publicFrames(sealed.session)).toEqual(publicFrames(declined.session));
     const settled = settleOthers(sealed.session);
-    expect(observe(settled, buyer)).toMatchObject({
+    expect(observe(settled, sender)).toMatchObject({
       privateState: { diary: [{ year: 1, text: diary }] },
     });
-    const civic = required(settled.state.world.cities.find((c) => c.seat === buyer)).ledger.civic;
     const city = game
-      .observe(settled.state, rival)
-      .publicState.cities.find((c) => c.seat === buyer);
-    expect(city).toMatchObject({ contract: offer, civic });
+      .observe(settled.state, recipient)
+      .publicState.cities.find((c) => c.seat === sender);
+    expect(city?.contract).toEqual(offer);
     expect(JSON.stringify(plugin.publicView(settled.state))).toContain(offer.name);
-    expect(JSON.stringify(observe(settled, rival))).not.toContain(diary);
+    expect(JSON.stringify(observe(settled, recipient))).not.toContain(diary);
     const later = settleOthers(settleOthers(settled));
-    expect(observe(later, buyer)).toMatchObject({
+    expect(observe(later, sender)).toMatchObject({
       privateState: { diary: [{ year: 1, text: diary }], contract: null },
     });
     const end = step(later, {

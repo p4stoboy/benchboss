@@ -6,9 +6,13 @@ workers=${WORKERS:-8}
 mkdir -p dist
 study=$(mktemp -d dist/city-limits-study.XXXXXXXX)
 echo "Study directory $study"
-game=games/city-limits
-old="$study/$game"
-git archive d47facc "$game/src" "$game/RESULTS.md" "$game/COUNCIL.md" | tar -x -C "$study"
+# Both sides of the published comparison use the original simulation APIs.
+path=games/city-limits
+old="$study/$path"
+game="$study/reference/$path"
+mkdir -p "$study/reference"
+git archive cc7a4af "$path" | tar -x -C "$study/reference"
+git archive d47facc "$path/src" "$path/RESULTS.md" "$path/COUNCIL.md" | tar -x -C "$study"
 cp -R "$game/sim" "$old/"
 
 # Each invocation writes separate shards. The two archived report diffs also
@@ -56,7 +60,7 @@ for change in college safety; do
   cp "$game/src/$file" "$runner/src/"
   batch "$runner" eight council adaptive "$study/$change"
 done
-probes=$(bun -e 'import { omissions } from "./games/city-limits/sim/run.ts";
+probes=$(cd "$game" && bun -e 'import { omissions } from "./sim/run.ts";
   console.log(Object.keys(omissions).filter(key => key.startsWith("omit-")).join(" "))')
 for probe in $probes; do
   batch "$old" eight council "$probe" "$study/probes/$probe"

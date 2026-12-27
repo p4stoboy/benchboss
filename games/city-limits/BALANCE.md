@@ -1,5 +1,8 @@
 # City Limits balance study
 
+This historical comparison ends at `cc7a4af`. The current company board and
+rival visibility rules differ. Script rankings do not predict adaptive play.
+
 [Paired results](COMPARISON.md) · [Script and rule effects](ATTRIBUTION.md) ·
 [Council](COUNCIL.md) · [Silent mayors](RESULTS.md) · [Rules](RULES.md)
 
@@ -246,7 +249,7 @@ Run `bash games/city-limits/sim/study.sh` from the repository root with
 Bun, workspace dependencies and Git history available. The [runner](sim/study.sh)
 uses eight workers by default. Set `WORKERS` to a value from 1 to 32.
 It compares both original reports with the archived files at `d47facc`
-and checks the new reports, paired comparison and attribution with
+and checks the reports, paired comparison and attribution at `cc7a4af` with
 `diff`. Temporary copies and raw results stay under `dist/`.
 
 [Comparison](sim/compare.ts) validates scenario, seed, ordered lineup

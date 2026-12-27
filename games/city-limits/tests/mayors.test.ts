@@ -123,6 +123,11 @@ describe("Scripted mayor decisions", () => {
     line.used = line.capacity;
     expect(orders()).toContainEqual({ id: "fare_relief", asset: line.id });
     partner.assets.push(asset("foreign", "station", 0));
+    expect(builds()).toBeFalse();
+    partner.topics = ["Planning", "Transit"];
+    const invitation = strategy(world, partner, "balanced");
+    if (invitation.kind !== "plan") throw Error("Expected a rail invitation");
+    partner.message = invitation.message;
     expect(builds()).toBeTrue();
     c.assets.push(asset("local", "station", 0));
     expect(builds()).toBeFalse();
@@ -203,7 +208,12 @@ describe("Scripted mayor decisions", () => {
     };
     world.year = 15;
     expect(has("station")).toBeFalse();
-    required(world.cities[1]).topics = ["Planning", "Transit"];
+    const partner = required(world.cities[1]);
+    partner.topics = ["Planning", "Transit"];
+    expect(has("station")).toBeFalse();
+    const invitation = strategy(world, partner, "transit");
+    if (invitation.kind !== "plan") throw Error("Expected a rail invitation");
+    partner.message = invitation.message;
     expect(has("station")).toBeTrue();
     world.year = 20;
     for (const ward of c.wards) {

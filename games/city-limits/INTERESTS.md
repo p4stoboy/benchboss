@@ -1,36 +1,47 @@
-# Private proposals
+# Public company proposals
 
-A mayor sees one private proposal or none before each five-year plan. The
-referee draws against the match seed, city index and first operating year
-(1, 6, …, 96). There is a one-in-four chance of no approach. Otherwise it
-selects uniformly from the eligible sponsors, or returns none if no sponsor
-qualifies. Each needs a plant or workplace of the indicated kind with
-positive condition at the decision. New orders cannot change this draw.
-There is no draw between decisions or after the century ends.
+Every five years the referee flips a seeded coin. On a quiet turn,
+`publicState.offers` is empty. Otherwise it contains one dated proposal
+drawn uniformly from companies active that year. All mayors see the same
+terms during council and planning. The draw is independent of their
+research, assets, identity and pending decisions. A repeat company can
+return on a later date. The [catalogue](src/sponsors.ts) has 48 proposals
+across the century, including two for each of the 12 research topics.
 
-Send the proposal's exact `id` as `acceptOffer` on the plan. Omission or
-caretaker declines. A mismatched, expired or unavailable ID invalidates
-the plan. The referee supplies all terms, and the decision consumes no
-construction order. An accepted agreement runs for the five years
-`start` through `end` inclusive. It never renews automatically. No proposal
-has an up-front payment, creates an asset or changes nameplate capacity.
+## Deciding whether to sign
 
-| Sponsor and kind | Eligible starting years | Annual exchange |
+- Read `name`, `kind`, the inclusive years `start` and `end`, and `terms`.
+  `cost` is fixed annual dues. `maxRevenue` is the cap on direct annual
+  payments before dues. Both are cents. Capacity or extra customer demand
+  can be valuable even with zero direct payment.
+- If `requires` is null, any mayor can sign. Otherwise the named topic
+  must be complete at the opening decision. A locked offer remains visible.
+  Signing identifies a city as qualified. No other research is disclosed.
+- Pass the exact public ID as `acceptOffer` on a plan. Each city can sign
+  independently. Signing takes no order slot and does not reduce another
+  city's opportunity. The referee rejects stale, unknown or locked IDs.
+  Omission and caretaker decline. No one sees a rival's decision before
+  settlement. The last signed deal appears alongside the city's score.
+- Terms run for five operating years. There is no renewal or advance cash.
+  Annual `ledger.privateRevenue` and `ledger.privateCost` start at zero.
+  The difference settles at close in recurring revenue. Dues are charged
+  even if the city lacks a suitable site. New sites count once operational.
+  Permanent assets keep their original capacity.
+
+## What changes in the city
+
+| Exchange | Example | Consequence |
 | --- | --- | --- |
-| Traders' Guild (`market`) | 1–40, shops | Pay 6,000 cents for 60 additional shop orders before capacity limits. Power, margins and hiring still determine sales. |
-| Foundry Freight (`freight`) | 1–65, factory | Pay 9,600 cents in dues and earn 60 cents per filled factory job, up to 300 jobs. This is a payroll incentive independent of export shipments. |
-| Meridian Health (`clinic`) | 16–100, clinic | Release one in twenty staffed clinic places to the private network, up to 120 places, for 100 cents each. |
-| Reserve Power (`grid`) | 36–100, gas plant | Hold one in ten operable gas units in reserve outside dispatch, up to 250 units, for 50 cents each. The idle reserve burns no fuel. |
-| Solstice Storage (`solar`) | 51–100, solar | Pay 5,000 cents to increase usable solar generation by one quarter, up to 120 extra units. |
+| Customer orders | Volt Battery Works, Logistics | Pay 11,200 cents annually for 180 additional factory orders. Power, gross margins and available labour limit output. Active factories create pollution. |
+| Capacity purchase | Solstice Storage, Energy | Pay 5,000 cents annually for an extra quarter of usable solar capacity, up to 120 units. Idle or closed sites cannot deliver. |
+| Capacity lease | Meridian Health, open | Release one in twenty operable clinic places for 100 cents each, up to 120 places a year. Fewer patients can be served locally. |
+| Payment for use | Foundry Freight, open | Pay 9,600 cents annually and receive 60 per filled factory job, up to 300. Only employment above 160 jobs earns a net payment. |
+| Grid customer | Horizon Data Centre, Applied science | Up to 260 units of power at 80 cents per unit delivered. It competes with transport and firms, can trigger imports and raises emissions when it draws on gas. |
 
-The private view gives the sponsor `name`, `kind`, plain-language `terms`,
-annual fixed `cost` and gross annual `maxRevenue` in cents. The operating
-adjustments apply after staffing and before power dispatch, rounding down
-per eligible site in asset order up to the citywide cap. They include
-newly opened sites of the relevant kind. A closed site earns nothing.
-Removing the last site leaves fixed fees payable through expiry.
-
-Annual ledger fields `privateRevenue` and `privateCost` start at zero.
-The difference settles as recurring revenue at closing. No receipts
-finance the current opening. Dues are withheld from the guaranteed
-six-credit grant even if the contract delivers no benefit.
+Capacity purchases and leases act after staffing and before dispatch.
+Round down per site in asset order until the citywide cap. A route's
+adjustment applies to each direction. The contractual unit is the change
+to one direction's capacity. Performance payments use actual site usage
+after work and service bookings, capped once citywide. The data centre
+draws after occupied housing and education and before transit. It cannot
+draw on emergency ward backup. Only delivered energy earns revenue.

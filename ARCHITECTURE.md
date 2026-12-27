@@ -252,7 +252,7 @@ States and semantics:
 - `games/city-limits/src/{game,plugin,plans,catalog}.ts`: v1 simultaneous plans,
   deterministic quotation, aggregate observations and public score tables.
   `src/council.ts` delivers sealed council statements and letters before planning.
-  `src/interests.ts` quotes and settles private contracts. `src/civic.ts` resolves
+  `src/interests.ts` publishes the shared company board from `src/sponsors.ts` and settles signed contracts. `src/civic.ts` resolves
   annual incidents after household accounts and before scoring.
   `src/checkpoint.ts` stores persistent household and person fields between
   turns. The referee restores a private copy before applying any plan.
@@ -267,7 +267,7 @@ States and semantics:
   Unknown experiments fail. The referee never reads a script name.
   `sim/attribution.ts` pairs seed and ordered lineup across both policy
   sets and both referees, splitting the interaction equally. `sim/study.sh`
-  runs the reference schedules, archived rules, policy controls and a
+  replays the published `cc7a4af` schedules, rules, policy controls and a
   separate set of eight-seat seeds. Studies identify baselines by commit.
   Eight-seat council baselines include per-city `metrics` in simulation
   rows only. Counters sum nonnegative quantities at each five-year close
@@ -321,10 +321,30 @@ States and semantics:
   settles five years and clears commitments. After 20 plans `terminal` ranks
   exact weighted totals over 100 years, sharing equal places. Resident records
   and future randomness stay outside live views.
-- Each mayor sees zero or one dated private proposal, fixed for both phases.
-  Acceptance binds the city for the five operating years, then expires.
-  Omission declines. Unknown, foreign or expired IDs invalidate the plan.
-  Contract revenues and costs settle once annually in cents. Ward patrol and
+- During play, rival city entries show only seat, mean score rounded
+  to two decimals, last public message and last signed company contract.
+  Live spectator tables use the same limits. The acting mayor sees their
+  full city aggregates, `people` and exact `averageScore`. A station
+  requirement can still narrow individually available rail partners.
+  Rail investment in `sim/strategies.ts` can respond to a partner's
+  last public message. The terminal spectator view and released log
+  disclose detailed results.
+- `publicState.offers` is identical for all seats and fixed across council
+  and planning. Each decision year has a 50% chance of one proposal
+  sampled uniformly from the active era, otherwise an empty list.
+  No proposals between terms or at terminal.
+  Each has a dated ID, company name, kind, inclusive start/end years,
+  plain terms, annual cost and maximum payment in cents, and `requires`
+  (null or a completed topic). Draws use only seed and year. Any number
+  of mayors may independently accept the same ID. Omission or caretaker
+  declines. Unknown, stale and locked IDs invalidate the plan, including
+  research ordered in that plan. Signing stays sealed through settlement.
+- Contract terms run five operating years then expire. The referee applies
+  capacity purchases and leases to operable sites before dispatch, demand
+  contracts before hiring, and compute loads through the grid. Payments
+  use metered delivery or actual bookings, capped per city per year.
+  Fixed dues remain payable without demand. Ledger `privateRevenue` and
+  `privateCost` reset annually and settle at close. Ward patrol and
   fire coverage, incidents, response and lost demand settle yearly. Unsolved
   crimes carry forward. Each new case left open costs two protected residents
   their safety that year, each older case still open costs one and each
@@ -338,11 +358,18 @@ States and semantics:
   year end for a surviving resident. Empty or unreachable seats train nobody.
 - Auto budgets fund open starter crews first, then expansions, pro rata
   within each group. Explicit shares stay binding. Starter crews hire first.
+  Each funded `overtime` order adds the catalogue allowance to its
+  own clinic before staffing, condition, power and contract limits.
+  The bonus applies only in funded years. It never alters nameplate capacity.
   Closed assets reserve nothing until reopened. Unpaid maintenance accrues
   fractional condition loss (numerator modulo annual maintenance cents),
   reset on repair. Paid essentials generate local retail demand next year.
   Each serviced resident above 2,500 earns 50 cents of recurrent grant at
   close. Ledger counters and wear remainders start at zero.
+- A funded industrial subsidy covers levy rebates only on incremental
+  factory jobs in the chosen ward above its opening employment. Marginal
+  hires requiring the rebate wait for actual baseline hires. Reserve
+  their rebates before ordinary incremental jobs within one annual cap.
 - City Limits counts up to four affordable housing places per occupied
   home. Larger families remain intact and can still migrate. Livelihood
   credit per worker rises linearly between 400 and 800 cents after tax
@@ -357,6 +384,12 @@ States and semantics:
   Vacancies reserve spare electrical and sanitation capacity after real
   loads and trade, then share remaining water. They cause no generation
   or imports. Parks, cycleways and solar need paid crews and maintenance.
+- Asset `used` resets at staffing and records live usage for the year.
+  Rail links count originating commuters. Stations count both arrivals
+  and departures across shared pacts. Libraries count both school and
+  recreation bookings, each against its own capacity. Projections
+  and failed bookings have no effect. Pooled supply has no site-level
+  consumption count.
 - City Limits scores a timely, reliable primary journey once per resident.
   Among paths to a destination, prefer an available trip up to 25 minutes
   with condition at least 75 and a reserve of 10% of opening directional

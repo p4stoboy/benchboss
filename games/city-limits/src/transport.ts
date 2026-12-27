@@ -14,6 +14,7 @@ interface Seats {
   remaining: number;
   reserve: number;
   condition: number;
+  terminal?: Asset;
 }
 function quota(capacity: number, condition: number): Seats {
   return { remaining: capacity, reserve: Math.floor(capacity / 10), condition };
@@ -82,7 +83,10 @@ export function book(trip: Trip) {
   // its first boarding. Cycleways and projections create no traffic.
   if (!available(trip)) return false;
   for (const leg of trip.legs) {
-    for (const quota of leg.seats) quota.remaining--;
+    for (const quota of leg.seats) {
+      quota.remaining--;
+      if (quota.terminal) quota.terminal.used++;
+    }
     const { vehicle } = leg;
     if (vehicle) {
       if (vehicle.boardings % vehicle.capacity === 0) vehicle.origin.traffic++;
@@ -186,8 +190,8 @@ export function routes(world: World): Routes {
     for (const a of city.assets) {
       if (a.kind === "station" && a.slots > 0) {
         terminal[`${city.id}/${a.id}`] = {
-          depart: quota(a.slots, a.condition),
-          arrive: quota(a.slots, a.condition),
+          depart: { ...quota(a.slots, a.condition), terminal: a },
+          arrive: { ...quota(a.slots, a.condition), terminal: a },
           ward: a.ward,
         };
         continue;

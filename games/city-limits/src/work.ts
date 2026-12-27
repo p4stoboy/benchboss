@@ -1,4 +1,5 @@
 import { CATALOG } from "./catalog";
+import { activeTerms } from "./interests";
 import {
   type Asset,
   CREDIT,
@@ -70,6 +71,8 @@ export function demand(world: World) {
       office: Math.floor((city.retail + city.factories) / 2) + Math.floor(population / 20),
       research_park: 30 + Math.floor(city.offices / 4),
     };
+    const contract = activeTerms(city, world.year);
+    if (contract?.type === "demand") quantity[contract.site] += contract.units;
     for (const sector of sectors) {
       const sites = city.assets.filter((a) => a.kind === sector).sort(byId);
       const capacity = sites.map((a) => a.potential);
@@ -99,41 +102,45 @@ export function demand(world: World) {
   }
 }
 
+interface FactoryPool {
+  baselineLeft: number;
+  rebatesLeft: number;
+}
+
+function rebateLimit(city: City) {
+  return Math.floor((required(CATALOG.industry_subsidy).price * CREDIT) / city.levy);
+}
+
 interface Workplace {
   city: City;
   asset: Asset;
   skill: number;
   price: number;
-  regular: number;
+  subsidy?: FactoryPool;
+  contingent: boolean;
   apprentices: number;
 }
 
 function advertise(city: City): Workplace[] {
-  const subsidy = city.active.find((o) => o.id === "industry_subsidy");
-  let baseline = city.baseline;
-  let rebates = Math.floor((required(CATALOG.industry_subsidy).price * CREDIT) / city.levy);
+  const ward = city.active.find((o) => o.id === "industry_subsidy")?.ward;
+  const pool = { baselineLeft: city.baseline, rebatesLeft: rebateLimit(city) };
   const jobs: Workplace[] = [];
   for (const asset of city.assets.filter((a) => Object.hasOwn(employers, a.kind)).sort(byId)) {
     const { skill, price } = employers[asset.kind as Sector];
     const capacity = Math.min(asset.orders, asset.slots);
     const margin = price - 200 - asset.wage - city.levy;
-    let subsidised = 0;
-    if (
-      subsidy &&
-      asset.kind === "factory" &&
-      WARDS[asset.ward] === subsidy.ward &&
-      margin + city.levy >= 0
-    ) {
-      const existing = Math.min(baseline, capacity);
-      baseline -= existing;
-      subsidised = Math.min(rebates, capacity - existing);
-      rebates -= subsidised;
-    }
-    const regular = margin >= 0 ? capacity - subsidised : 0;
-    asset.posts = regular + subsidised;
+    const subsidy = asset.kind === "factory" && WARDS[asset.ward] === ward ? pool : undefined;
+    const contingent = margin < 0;
+    // All factories in the funded ward compete for one pool. Only actual
+    // hires can unlock contingent offers or spend a rebate.
+    asset.posts = !contingent
+      ? capacity
+      : subsidy && margin + city.levy >= 0
+        ? Math.min(capacity, subsidy.rebatesLeft)
+        : 0;
     const apprentices =
       asset.kind === "factory" && city.topics.includes("Apprenticeships") ? 10 : 0;
-    jobs.push({ city, asset, skill, price, regular, apprentices });
+    jobs.push({ city, asset, skill, price, subsidy, contingent, apprentices });
   }
   return jobs;
 }
@@ -178,8 +185,10 @@ function match(world: World, routes: Routes, applicants: Applicant[], jobs: Work
         let trip: Trip | undefined;
         let net = 0;
         for (const candidate of required(options[city.id]?.[ward])) {
-          const { asset } = candidate;
+          const { asset, subsidy } = candidate;
           if (asset.filled >= asset.posts) continue;
+          if (candidate.contingent && (!subsidy || subsidy.baselineLeft || !subsidy.rebatesLeft))
+            continue;
           const path =
             pass === 0 ? undefined : journey(routes, city.id, ward, candidate.city.id, asset.ward);
           if (pass !== 0 && !path) continue;
@@ -202,6 +211,10 @@ function match(world: World, routes: Routes, applicants: Applicant[], jobs: Work
         person.fare += person.commuteFare;
         person.mobile = !trip || qualifies(trip);
         asset.filled++;
+        if (best.subsidy) {
+          if (best.contingent) best.subsidy.rebatesLeft--;
+          else if (best.subsidy.baselineLeft) best.subsidy.baselineLeft--;
+        }
         if (
           best.apprentices > 0 &&
           city.id === person.job &&
@@ -231,14 +244,22 @@ function settleEmployers(city: City, jobs: Workplace[]) {
   for (const { asset } of jobs) {
     if (asset.kind === "factory" && WARDS[asset.ward] === ward) filled += asset.filled;
   }
-  let extra = Math.max(0, filled - city.baseline);
-  if (programme)
-    city.ledger.obligations += Math.min(
-      extra * city.levy,
-      Math.floor((required(CATALOG.industry_subsidy).price * CREDIT) / city.levy) * city.levy,
-    );
-  for (const { asset, price, regular } of jobs) {
-    const eligible = Math.min(extra, Math.max(0, asset.filled - regular));
+  let extra = Math.min(rebateLimit(city), Math.max(0, filled - city.baseline));
+  if (programme) {
+    city.ledger.obligations += extra * city.levy;
+    // Settle guaranteed rebates first, then ordinary net-new hires by site ID.
+    jobs.sort((a, b) => Number(b.contingent) - Number(a.contingent));
+  }
+  for (const { asset, price, subsidy, contingent } of jobs) {
+    if (contingent && subsidy) {
+      // Only backed vacancies can put upward pressure on next year's wage.
+      const vacant = subsidy.baselineLeft
+        ? 0
+        : Math.min(asset.posts - asset.filled, subsidy.rebatesLeft);
+      asset.posts = asset.filled + vacant;
+      subsidy.rebatesLeft -= vacant;
+    }
+    const eligible = subsidy ? Math.min(extra, asset.filled) : 0;
     const rebate = eligible * city.levy;
     extra -= eligible;
     asset.sales = asset.filled * price;
