@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { mkSeatId } from "@benchboss/core";
 import type { MatchConfig } from "@benchboss/core";
+import { mkSeatId } from "@benchboss/core";
 import type { Observation } from "@benchboss/protocol";
+import type { SenseResolver } from "../src/index";
 import {
   type Command,
   type MatchHandle,
@@ -15,9 +16,8 @@ import {
   step,
   verifySessionReplay,
 } from "../src/index";
-import type { SenseResolver } from "../src/index";
-import { makeRpsN } from "./fixtures/round-game";
 import type { RpsState } from "./fixtures/round-game";
+import { makeRpsN } from "./fixtures/round-game";
 
 function harness<State>(session: MatchSession<State>): MatchHandle<State> {
   let s = session;

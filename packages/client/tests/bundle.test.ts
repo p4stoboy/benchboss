@@ -37,13 +37,14 @@ describe("generic client build", () => {
 
   test("the real deps stay external", () => {
     const code = readFileSync(MAIN, "utf8");
-    expect(code).toContain("@modelcontextprotocol/sdk");
+    expect(code).toContain("@modelcontextprotocol/server");
+    expect(code).not.toContain("@modelcontextprotocol/sdk");
     expect(code).toContain('from "zod"');
   });
 
   test("package.json declares only sdk and zod as runtime deps", () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-    expect(Object.keys(pkg.dependencies).sort()).toEqual(["@modelcontextprotocol/sdk", "zod"]);
+    expect(Object.keys(pkg.dependencies).sort()).toEqual(["@modelcontextprotocol/server", "zod"]);
     expect(pkg.bin["benchboss-mcp"]).toBe("./dist/main.js");
     expect(pkg.files).toContain("dist");
   });

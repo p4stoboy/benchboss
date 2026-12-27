@@ -15,7 +15,7 @@
     "@benchboss/protocol": "workspace:*",
     "@benchboss/referee": "workspace:*",
     "@benchboss/schemas": "workspace:*",
-    "zod": "^3.23"
+    "zod": "^4.6.7"
   },
   "license": "MIT",
   "author": "Oscar Harris",
@@ -26,7 +26,7 @@
   },
   "files": ["catalog.ts", "LICENSE", "README.md"],
   "engines": {
-    "bun": ">=1.4.2"
+    "bun": ">=1.5.0"
   },
   "private": true
 }

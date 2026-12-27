@@ -2,6 +2,7 @@ import { migrate, resident } from "./migration";
 import { type City, type Household, type Ward, type World, draw, rate, required } from "./model";
 import { forecast } from "./services";
 import type { Routes } from "./transport";
+
 export { populate } from "./migration";
 
 export const outcomes = [

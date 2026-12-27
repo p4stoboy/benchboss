@@ -1,4 +1,4 @@
-import { toInputSchema } from "@benchboss/schemas";
+import { nonNegativeIntegerInput, toInputSchema } from "@benchboss/schemas";
 import { z } from "zod";
 
 const seatRef = z.string().regex(/^seat:\d+$/);
@@ -126,7 +126,7 @@ export const submitPhaseEndSchema = z.object({}).strict();
 
 export const scanAlignmentSchema = z.object({ target: seatRef }).strict();
 export const auditStatementSchema = z.object({ actId: z.string() }).strict();
-export const traceOperationSchema = z.object({ opIndex: z.number().int().min(0) }).strict();
+export const traceOperationSchema = z.object({ opIndex: nonNegativeIntegerInput }).strict();
 export const assassinateSchema = z.object({ target: seatRef }).strict();
 
 // M3 deception sensing schemas

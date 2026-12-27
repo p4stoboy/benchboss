@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { initRating, mkSeatId, ratingTable, recordResult } from "../src/index";
 import type { SeatId } from "../src/index";
+import { initRating, mkSeatId, ratingTable, recordResult } from "../src/index";
 
 const seatToAgent = {
   [mkSeatId(0)]: "alice",

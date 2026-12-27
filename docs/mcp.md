@@ -78,3 +78,25 @@ TypeScript client. It exposes the [three shared game tools](protocol.md#where-mc
 Supply a `ClientTransport` to handle your host’s identity and session policy. The
 [Chess example](../examples/chess-agents.ts) shows how the reference host uses `x-bb-seat`.
 For the official signing and registration flow, install `@benchboss/mcp-client`.
+
+### Stdio behavior for adapter authors
+
+The generic client needs Node.js 22 or newer. It uses the
+[MCP TypeScript SDK v2](https://ts.sdk.modelcontextprotocol.io/v2/serving/stdio)
+to serve the [2026-07-28 protocol](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)
+and clients that start with `initialize`. BenchBoss game protocol version `1` is independent
+of the negotiated MCP version.
+
+Hosts can supply their own server name, version and instructions through the third argument
+to `createMcpServer`. Use `serveStdio(() => createMcpServer(client))` to negotiate either
+protocol with the same tools. The tool definitions also drive the browser-safe
+`@benchboss/mcp/metadata` export.
+
+- Read `structuredContent` for JSON object results. The same value is serialized in the
+  first text block. Non-object responses from custom transports use text.
+- Check `isError` for invalid arguments or a failed request. An unknown tool produces a
+  JSON-RPC invalid-params error. A legal request can still return `ok: false` when a
+  referee rejects a move. Read `reason` before deciding what to do next.
+- Polling can acknowledge a final result. A submission can spend resources or commit a move.
+  Only retry an explicit submission with the same `decisionId`, `requestId` and payload.
+  Annotations describe these effects. The host still controls authorization.

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { mkSeatId } from "@benchboss/core";
 import type { MatchConfig } from "@benchboss/core";
+import { mkSeatId } from "@benchboss/core";
 import { gameConfig } from "../../tests/config";
-import { makeRpsN } from "../src";
 import type { Throw } from "../src";
+import { makeRpsN } from "../src";
 import { plugin } from "../src/plugin";
 
 function cfg(rounds: number, n = 2): MatchConfig {

@@ -149,7 +149,6 @@ export function makeSpyGame(): GameModule<SpyState, SpyAction, SpyObservation, n
 
     observe(state: SpyState, seat: SeatId): SpyObservation {
       const ownRole = roleOf(state, seat);
-      const isMole = state.deal.alignmentBySeat[seat] === "mole";
       const ownIntel = state.intelResults[seat] ?? [];
       // Partial envelope (sensing addendum): the server injects legalTools +
       // resources from its phase machine + resource book at observe().
@@ -197,7 +196,7 @@ export function makeSpyGame(): GameModule<SpyState, SpyAction, SpyObservation, n
       if (state.phase === "proposal" && seat !== leaderSeat(state)) {
         tools = []; // leader-only-proposes
       }
-      if (state.phase === "operation" && (!state.proposal || !state.proposal.team.includes(seat))) {
+      if (state.phase === "operation" && !state.proposal?.team.includes(seat)) {
         tools = []; // only team members act
       }
       if (state.phase === "assassinate" && state.deal.alignmentBySeat[seat] !== "mole") {
@@ -305,7 +304,7 @@ export function makeSpyGame(): GameModule<SpyState, SpyAction, SpyObservation, n
         }
         case "operation": {
           if (!("sabotage" in a)) return reject("unknown-action");
-          if (!state.proposal || !state.proposal.team.includes(seat)) return reject("not-on-team");
+          if (!state.proposal?.team.includes(seat)) return reject("not-on-team");
           if (state.missionActions.some((m) => m.seat === seat)) return reject("already-acted");
           const sabotage = a.sabotage as boolean;
           if (sabotage && state.deal.alignmentBySeat[seat] === "loyal") {

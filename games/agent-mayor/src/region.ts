@@ -1,5 +1,7 @@
 import { type Point, REGION_SIZE, SITE_CODES, type SiteCode, TERRAIN } from "./geometry";
+
 export type { Point, SiteCode } from "./geometry";
+
 import { createRng } from "@benchboss/core";
 import { type World, required } from "./model";
 

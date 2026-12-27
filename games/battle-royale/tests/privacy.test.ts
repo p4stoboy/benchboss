@@ -6,16 +6,7 @@ import { plugin } from "../src/plugin";
 import { resolveTurn } from "../src/resolve";
 import { actingSeat, turnsRemain, visionOf } from "../src/state";
 import type { BrState } from "../src/types";
-import {
-  flatRows,
-  game,
-  newMatch,
-  observeAt,
-  playTurn,
-  reachCosts,
-  scenario,
-  submitAll,
-} from "./helpers";
+import { game, newMatch, observeAt, playTurn, reachCosts, scenario, submitAll } from "./helpers";
 import { randomOrders } from "./random-orders";
 
 const s0 = mkSeatId(0);
@@ -131,13 +122,13 @@ function assertSpectatorFog(state: BrState): void {
   for (const seat of state.seats)
     if (state.teams[seat]?.placement === null)
       for (const t of visionOf(state, seat)) seenNow.add(t);
-  state.map.tiles.forEach((row, y) =>
+  state.map.tiles.forEach((row, y) => {
     row.forEach((tile, x) => {
       const explored = state.explored[`${x},${y}`] === true;
       if (seenNow.has(`${x},${y}`)) expect(explored).toBe(true);
       expect(decoded[y]?.[x]).toEqual(explored ? tile : null);
-    }),
-  );
+    });
+  });
 }
 
 type View = ReturnType<typeof plugin.publicView>;
@@ -172,7 +163,9 @@ function assertFullView(state: BrState): void {
     const seen = visionOf(state, seat);
     expect(mine.map((r) => r[0])).toEqual(state.map.tiles.map((_, y) => y));
     for (const r of mine)
-      [...String(r[1])].forEach((ch, x) => expect(ch === "#").toBe(seen.has(`${x},${r[0]}`)));
+      [...String(r[1])].forEach((ch, x) => {
+        expect(ch === "#").toBe(seen.has(`${x},${r[0]}`));
+      });
   }
   expect(rowsOf(view, "Recon").map((r) => [r[0], r[1], r[2], r[3], r[4]])).toEqual(
     state.reveals

@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { mkSeatId } from "@benchboss/core";
 import { makeSpyGame } from "../src/game";
 import { SPY_PHASE_TOOLS, currentPhase, isReady, spySafeDefault } from "../src/phases";
 import {

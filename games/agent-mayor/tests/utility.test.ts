@@ -68,7 +68,7 @@ describe("Utility priority at the point of admission", () => {
     const { world, local, neighbour, connect, add, residents } = setup();
     for (const city of world.cities) {
       const population = city === local ? 1500 : 3000;
-      city.households = Array.from({ length: population }, (_, index) => ({
+      city.households = Array.from({ length: population }, () => ({
         ...required(residents[0]),
         id: world.nextId++,
         ward: 0,

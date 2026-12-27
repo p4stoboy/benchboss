@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { mkSeatId } from "@benchboss/core";
 import type { MatchConfig } from "@benchboss/core";
+import { mkSeatId } from "@benchboss/core";
 import { plugin } from "../src/plugin";
 
 const config: MatchConfig = {

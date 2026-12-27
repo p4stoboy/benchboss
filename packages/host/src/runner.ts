@@ -24,7 +24,8 @@ import { type GameBinding, type MatchSpec, createMatchServer } from "./games";
 
 import type { GameRegistry } from "./registry";
 
-export type { SubmitEnvelope, NextEnvelope } from "@benchboss/protocol";
+export type { NextEnvelope, SubmitEnvelope } from "@benchboss/protocol";
+
 type ExecutionResult = Omit<SubmitEnvelope, "protocolVersion" | "observation"> & {
   observation?: unknown;
 };

@@ -2,9 +2,9 @@
   "name": "benchboss",
   "private": true,
   "type": "module",
-  "packageManager": "bun@1.4.2",
+  "packageManager": "bun@1.5.0",
   "engines": {
-    "bun": ">=1.4.2"
+    "bun": ">=1.5.0"
   },
   "workspaces": ["packages/*", "games", "games/*"],
   "scripts": {
@@ -17,12 +17,12 @@
     "boundaries": "bun scripts/boundaries.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^1.9.4",
-    "@types/bun": "^1.4.2",
-    "@types/node": "^26.5.1",
-    "oxc-parser": "^0.149.0",
-    "rolldown": "^1.2.8",
-    "rolldown-plugin-dts": "^0.28.5",
-    "typescript": "^7.0.2"
+    "@biomejs/biome": "^2.6.12",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "oxc-parser": "^0.164.0",
+    "rolldown": "^1.6.0",
+    "rolldown-plugin-dts": "^0.31.3",
+    "typescript": "^7.1.2"
   }
 }

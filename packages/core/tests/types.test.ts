@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { mkSeatId } from "../src/index";
 import type { MatchConfig, SeatId } from "../src/index";
+import { mkSeatId } from "../src/index";
 
 describe("contract types", () => {
   test("mkSeatId_produces_opaque_seat_string", () => {

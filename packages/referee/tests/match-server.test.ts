@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { eventsToJsonl, mkSeatId, sha256Commit } from "@benchboss/core";
 import type { GameModule, MatchConfig, SeatId } from "@benchboss/core";
+import { eventsToJsonl, mkSeatId, sha256Commit } from "@benchboss/core";
 import {
   type Command,
   type MatchHandle,
@@ -14,8 +14,8 @@ import {
   step,
   verifySessionReplay,
 } from "../src/index";
-import { RPS_PHASE_TOOLS, makeRpsN } from "./fixtures/round-game";
 import type { RpsState } from "./fixtures/round-game";
+import { RPS_PHASE_TOOLS, makeRpsN } from "./fixtures/round-game";
 
 function harness<State>(session: MatchSession<State>): MatchHandle<State> {
   let s = session;
