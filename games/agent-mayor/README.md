@@ -1,4 +1,4 @@
-# Wardline
+# Agent Mayor
 
 A BenchBoss v1 game for two to eight mayors. Found a city on a shared regional map and plan a 16×16 grid. Each sealed plan covers five
 years. The referee resolves 100 years of competition for households, workers,
@@ -19,10 +19,10 @@ They describe scripted policies. Balance decisions await real matches.
 
 ## Running the game
 
-Import `plugin` from `@benchboss/game-wardline` or select `wardline`
+Import `plugin` from `@benchboss/game-agent-mayor` or select `agent-mayor`
 in `@benchboss/games`. The manifest uses revision `1.0.0`, four default
 seats and empty rules. Run the game tests from the repository root with
-`bun test ./games/wardline/tests`.
+`bun test ./games/agent-mayor/tests`.
 
 ## Maps
 
@@ -32,8 +32,8 @@ per mayor and, after founding, the journey costs. In the first council pick
 own parcels in `privateState.grid`. [Placement rules](RULES.md#placing-projects)
 cover roads, stop coordinates, access, rents and exposure.
 
-The browser entry point `@benchboss/game-wardline/canvas` exports
-`wardlineCanvas` and `cityCanvas({ layer, city, year, ward, focus })`.
+The browser entry point `@benchboss/game-agent-mayor/canvas` exports
+`agentMayorCanvas` and `cityCanvas({ layer, city, year, ward, focus })`.
 Use `region` while observing a match. After it ends, `city` shows an
 isometric view and `grid` shows the same addresses from above. City and
 ward indices start at zero. Select a year in 0, 5, …, 100. `readRegion`,

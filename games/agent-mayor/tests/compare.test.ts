@@ -48,7 +48,7 @@ function lowerScore(g: Game, seat: number) {
   r.rank = g.length;
 }
 
-describe("Wardline paired balance report", () => {
+describe("Agent Mayor paired balance report", () => {
   it("pairs reverse lineups separately even when the middle seat and strategy match", () => {
     const games = study();
     const three = required(games.find((g) => g.length === 3));

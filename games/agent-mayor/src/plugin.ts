@@ -1,7 +1,7 @@
 import type { SpectatorBlock, SpectatorView } from "@benchboss/protocol";
 import type { GamePlugin } from "@benchboss/referee";
 import { silence } from "./council";
-import { type CityState, average, makeWardline, manifest, overview, phase, ready } from "./game";
+import { type CityState, average, makeAgentMayor, manifest, overview, phase, ready } from "./game";
 import { offersFor } from "./interests";
 import { mapTables, regionTables } from "./map-history";
 import { CREDIT, WARDS, required } from "./model";
@@ -231,7 +231,7 @@ function terminalTables(s: CityState): SpectatorBlock[] {
 export const plugin = {
   id: manifest.id,
   manifest,
-  makeGame: makeWardline,
+  makeGame: makeAgentMayor,
   publicView,
   phaseToTools: { council: ["match.council"], plan: ["match.plan"], terminal: [] },
   currentPhase: phase,

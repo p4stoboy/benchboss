@@ -27,7 +27,7 @@ export function cityCanvas(selection: Readonly<MapSelection> = {}): GameCanvasRe
     identity: {
       protocolVersion: 1,
       runtimeVersion: "0.1.0",
-      gameId: "wardline",
+      gameId: "agent-mayor",
       revision: "1.0.0",
     },
     aspectRatio: 1.25,
@@ -48,4 +48,4 @@ export function cityCanvas(selection: Readonly<MapSelection> = {}): GameCanvasRe
     },
   };
 }
-export const wardlineCanvas = cityCanvas();
+export const agentMayorCanvas = cityCanvas();

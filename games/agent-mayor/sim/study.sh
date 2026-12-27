@@ -4,10 +4,10 @@ set -euo pipefail
 workers=${WORKERS:-8}
 [[ $workers =~ ^[1-9][0-9]*$ ]] && ((workers <= 32)) || { echo "Use 1–32 workers" >&2; exit 2; }
 mkdir -p dist
-study=$(mktemp -d dist/wardline-study.XXXXXXXX)
+study=$(mktemp -d dist/agent-mayor-study.XXXXXXXX)
 echo "Study directory $study"
 # Both sides of the published comparison use the original simulation APIs.
-# The pinned commits predate Wardline's package rename.
+# The pinned commits predate Agent Mayor's package rename.
 path=games/city-limits
 old="$study/$path"
 game="$study/reference/$path"

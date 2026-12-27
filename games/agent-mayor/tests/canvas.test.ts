@@ -6,12 +6,12 @@ import { isSpectatorView } from "@benchboss/viewer";
 import { gameConfig } from "../../tests/config";
 import {
   type MapSelection,
+  agentMayorCanvas,
   cellAt,
   cityCanvas,
   markerAt,
   readCity,
   readRegion,
-  wardlineCanvas,
 } from "../src/canvas";
 import { connected } from "../src/grid";
 import { required } from "../src/model";
@@ -111,9 +111,9 @@ beforeAll(() => {
   ).toBeTrue();
 }, 30000);
 
-describe("Wardline recorded map playback", () => {
+describe("Agent Mayor recorded map playback", () => {
   it("renders the survey live and refuses private layers even if controls request them", () => {
-    expect(wardlineCanvas.identity.revision).toBe(plugin.manifest.revision);
+    expect(agentMayorCanvas.identity.revision).toBe(plugin.manifest.revision);
     expect(readRegion(start)?.markers.every((a) => a.state === "Open")).toBeTrue();
     expect(
       readRegion(after)

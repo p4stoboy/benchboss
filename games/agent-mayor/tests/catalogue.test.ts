@@ -68,7 +68,7 @@ function fixtureOrder(world: World, id: string, target: Target): Order {
   throw Error(`No usable target for ${id}`);
 }
 
-describe("Wardline order activation", () => {
+describe("Agent Mayor order activation", () => {
   const developed: ReturnType<typeof checkpoint>[] = [];
   let damaged: ReturnType<typeof checkpoint>;
   let closed: ReturnType<typeof checkpoint>;

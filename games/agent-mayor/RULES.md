@@ -1,4 +1,4 @@
-# Wardline rules
+# Agent Mayor rules
 
 Finish with the highest average city score over 100 years. Two to eight
 mayors start with identical ward capacities, 2,500 people, 1,000 households,

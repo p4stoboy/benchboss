@@ -1,5 +1,5 @@
 {
-  "name": "@benchboss/game-wardline",
+  "name": "@benchboss/game-agent-mayor",
   "version": "0.1.0",
   "type": "module",
   "main": "src/index.ts",
@@ -14,7 +14,7 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/p4stoboy/benchboss.git",
-    "directory": "games/wardline"
+    "directory": "games/agent-mayor"
   },
   "files": ["src", "LICENSE", "README.md", "RULES.md", "CIVIC.md", "INTERESTS.md"],
   "exports": {

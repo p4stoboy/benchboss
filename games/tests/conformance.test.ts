@@ -14,7 +14,7 @@ interface ReducedMatrix {
   options: Partial<ConformanceOptions<unknown>>;
 }
 const REDUCED: Record<string, ReducedMatrix> = {
-  wardline: { seatCounts: [2], options: { seeds: seeds.slice(0, 1) } },
+  "agent-mayor": { seatCounts: [2], options: { seeds: seeds.slice(0, 1) } },
   "battle-royale": {
     seatCounts: [2],
     options: { seeds: seeds.slice(0, 3), rules: [{ maxRounds: 8, tilesPerSeat: 9 }] },

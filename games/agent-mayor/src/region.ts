@@ -25,7 +25,7 @@ const centre = (REGION_SIZE - 1) / 2;
 // A shared inland lake drains between sectors to a ragged coast. Vary the
 // relief without moving a site into water. Only the finished survey is public.
 export function createRegion(seed: string, count: number): Region {
-  const random = createRng(`wardline/terrain/${seed}`);
+  const random = createRng(`agent-mayor/terrain/${seed}`);
   const start = random.int(fullTurn);
   const gap = Math.round(fullTurn / count);
   const radii = [10200 + random.int(1401), 14600 + random.int(801), 21100 + random.int(3001)];

@@ -1,4 +1,4 @@
-# Wardline simulation results
+# Agent Mayor simulation results
 
 1080 matches · 5168 city histories · 100 years each. All population totals, weighted outcomes and placements reconciled.
 

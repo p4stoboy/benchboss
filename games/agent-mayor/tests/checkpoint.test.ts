@@ -19,7 +19,7 @@ function roster(world: World) {
   );
 }
 
-describe("Wardline checkpoints", () => {
+describe("Agent Mayor checkpoints", () => {
   it("preserves each private roster, annual receipt and score over a century", () => {
     const live = createWorld([mkSeatId(0), mkSeatId(1)], "state-audit");
     let resumed = restore(checkpoint(structuredClone(live)));

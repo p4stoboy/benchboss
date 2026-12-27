@@ -102,7 +102,7 @@ export function report(matches: Game[], rounds: number) {
     }
   }
   const text = [
-    "# Wardline simulation results",
+    "# Agent Mayor simulation results",
     "",
     `${matches.length} matches · ${all.length} city histories · 100 years each. All population totals, weighted outcomes and placements reconciled.`,
     "",

@@ -1,4 +1,4 @@
-# Wardline balance study
+# Agent Mayor balance study
 
 This historical comparison ends at `cc7a4af`. The current company board and
 rival visibility rules differ. Script rankings do not predict adaptive play.
@@ -245,7 +245,7 @@ No model agents or live API calls were used.
 
 ## Reproduction
 
-Run `bash games/wardline/sim/study.sh` from the repository root with
+Run `bash games/agent-mayor/sim/study.sh` from the repository root with
 Bun, workspace dependencies and Git history available. The [runner](sim/study.sh)
 uses eight workers by default. Set `WORKERS` to a value from 1 to 32.
 It compares both original reports with the archived files at `d47facc`

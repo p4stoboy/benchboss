@@ -1,4 +1,4 @@
-# Wardline civic services
+# Agent Mayor civic services
 
 These are gameplay assumptions. Every draw uses the match seed and year.
 No individual is labelled an offender.

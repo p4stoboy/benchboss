@@ -104,7 +104,7 @@ export function availableTopics(city: City, opening: number): string[] {
 
 export function orderPrice(order: Order): number {
   const entry = order.id === "study" ? TOPICS[order.topic ?? ""] : CATALOG[order.id];
-  if (!entry || !Number.isSafeInteger(entry.price)) throw Error("unpriced Wardline order");
+  if (!entry || !Number.isSafeInteger(entry.price)) throw Error("unpriced Agent Mayor order");
   return CREDIT * entry.price;
 }
 

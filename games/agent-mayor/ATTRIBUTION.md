@@ -1,4 +1,4 @@
-# Wardline council attribution
+# Agent Mayor council attribution
 
 | Arm | Referee | Balanced and Services scripts |
 | --- | --- | --- |

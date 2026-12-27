@@ -106,7 +106,7 @@ export function compare(
     rows: base.filter((p) => p.before.strategy === name),
   }));
   const text = [
-    "# Wardline balance comparison",
+    "# Agent Mayor balance comparison",
     "",
     `${revisions?.join(" → ") ?? "d47facc → updated rules and policies"} across ${first.length} paired matches and ${all.length} paired city histories. Each pair has the same scenario, seed and seat order. Counts include reversed seats and are correlated.`,
     "",
@@ -359,7 +359,7 @@ if (import.meta.main) {
   const [before, after, ...labels] = Bun.argv.slice(2);
   if (!before || !after || (labels.length !== 0 && labels.length !== 2))
     throw Error(
-      "Usage: bun games/wardline/sim/compare.ts <before> <after> [old-revision new-revision]",
+      "Usage: bun games/agent-mayor/sim/compare.ts <before> <after> [old-revision new-revision]",
     );
   const revisions = labels.length
     ? ([required(labels[0]), required(labels[1])] as const)

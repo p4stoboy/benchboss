@@ -384,7 +384,7 @@ export function attribution(
   const fullField: Arms = [eight(cells[0]), eight(cells[1]), eight(cells[2]), eight(cells[3])];
   const reruns = schedule.filter(affected).length;
   const sections = [
-    "# Wardline council attribution",
+    "# Agent Mayor council attribution",
     "| Arm | Referee | Balanced and Services scripts |\n| --- | --- | --- |\n| A | `d47facc` | `adaptive` |\n| B | `d47facc` | `responsive` |\n| C | Updated | `adaptive` |\n| D | Updated | `responsive` |",
     `Each arm uses the same seeds and seat orders. B and C rerun the ${reruns} matches containing Balanced or Services. The remaining ${schedule.length - reruns} use A and D respectively. Script contributions for unchanged strategies such as Transit measure their response to revised opponents.`,
     "Each start counts equally. Shared firsts count as wins. Opponents beaten gives half credit for ties. Score margin subtracts the mean rival score in the same match. Reversed seats share seeds.",
@@ -429,7 +429,7 @@ if (import.meta.main) {
   const [a, b, c, d, holdout, controlRoot, ...rest] = Bun.argv.slice(2);
   if (!a || !b || !c || !d || rest.length)
     throw Error(
-      "Usage: bun games/wardline/sim/attribution.ts <A> <B> <C> <D> [holdout] [controls]",
+      "Usage: bun games/agent-mayor/sim/attribution.ts <A> <B> <C> <D> [holdout] [controls]",
     );
   const extra = (arm: string) => read(join(required(holdout), arm));
   process.stdout.write(

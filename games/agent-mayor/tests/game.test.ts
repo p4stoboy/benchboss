@@ -48,7 +48,7 @@ const plan = {
   orders: [{ id: "clinic", ward: "Works" }],
   message: "private until settled",
 } as const;
-describe("Wardline v1", () => {
+describe("Agent Mayor v1", () => {
   it("keeps an uncommitted rival's observations identical across different sealed plans", () => {
     const initial = planning(session());
     const submit = (input: unknown) =>

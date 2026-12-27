@@ -1,4 +1,4 @@
-# Wardline balance comparison
+# Agent Mayor balance comparison
 
 d47facc → updated rules and policies across 1080 paired matches and 5168 paired city histories. Each pair has the same scenario, seed and seat order. Counts include reversed seats and are correlated.
 

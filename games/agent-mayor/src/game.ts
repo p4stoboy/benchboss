@@ -22,12 +22,12 @@ import { type Receipt, createWorld, resolve } from "./resolve";
 
 export const manifest = {
   protocolVersion: 1,
-  id: "wardline",
+  id: "agent-mayor",
   revision: "1.0.0",
-  title: "Wardline",
+  title: "Agent Mayor",
   description:
     "Choose a founding site, build four wards and compete for residents and trade over a century.",
-  rulesSource: "games/wardline/RULES.md",
+  rulesSource: "games/agent-mayor/RULES.md",
   seatCounts: [2, 3, 4, 5, 6, 7, 8],
   defaultSeats: 4,
   rulesSchema: { type: "object", properties: {}, additionalProperties: false },
@@ -177,7 +177,7 @@ function observe(s: CityState, seat: SeatId) {
     legalTools: [s.phase === "council" ? "match.council" : "match.plan"],
   });
 }
-export function makeWardline(): GameModule<
+export function makeAgentMayor(): GameModule<
   CityState,
   Plan | Council,
   ReturnType<typeof observe>,
