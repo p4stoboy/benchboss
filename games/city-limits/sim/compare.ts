@@ -93,9 +93,10 @@ export function compare(
   first: Game[],
   second: Game[],
   rounds = 4,
-  revisions: readonly [string, string] = ["1.3.0", "1.4.0"],
+  revisions?: readonly [string, string],
 ) {
-  if (!revisions.every((v) => /^\d+\.\d+\.\d+$/.test(v))) throw Error("Invalid revision labels");
+  if (revisions && !revisions.every((v) => /^\d+\.\d+\.\d+$/.test(v)))
+    throw Error("Invalid revision labels");
   const all = paired(first, second, rounds);
   const base = all.filter((p) => p.before.variant === "baseline");
   const starts = base.length / strategies.length;
@@ -107,11 +108,11 @@ export function compare(
   const text = [
     "# City Limits balance comparison",
     "",
-    `${revisions.join(" → ")} across ${first.length} paired matches and ${all.length} paired city histories. Each pair has the same scenario, seed and seat order. Counts include reversed seats and are correlated.`,
+    `${revisions?.join(" → ") ?? "dccf74a → updated rules and policies"} across ${first.length} paired matches and ${all.length} paired city histories. Each pair has the same scenario, seed and seat order. Counts include reversed seats and are correlated.`,
     "",
-    ...(revisions[0] === "1.3.0" && revisions[1] === "1.4.0"
+    ...(!revisions
       ? [
-          "The standard study changes the referee and the Transit and Services policies together. See [the attribution study](ATTRIBUTION.md) for separate council comparisons.",
+          "The standard study changes the referee and the Transit, Growth and Industry policies together. See [the attribution study](ATTRIBUTION.md) for separate council comparisons.",
           "",
         ]
       : []),

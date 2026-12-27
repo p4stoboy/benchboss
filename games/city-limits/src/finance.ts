@@ -3,7 +3,7 @@ import { emptyCivic } from "./civic";
 import { bill } from "./infrastructure";
 import { CREDIT, type City, DEPARTMENTS, type Ledger, required, split } from "./model";
 import { orderPrice } from "./plans";
-import { LOCAL_FARE, RAIL_FARE } from "./transport";
+import { LOCAL_FARE, RAIL_FARE, waivesFare } from "./transport";
 
 export function ledger(open: number, count: number): Ledger {
   return {
@@ -128,11 +128,10 @@ export function closeAccounts(city: City, year: number) {
   l.railFares = l.commuters * RAIL_FARE;
   // Farebox receipts offset municipal operating costs on the line that
   // carried the rider. Only live bookings increment usage, in either direction.
-  const free = city.active.find((o) => o.id === "fare_relief")?.asset;
   l.localFares = 0;
   for (const a of city.assets) {
     if (a.kind !== "bus" && a.kind !== "metro") continue;
-    if (a.privateUntil > 0 || a.id === free) continue;
+    if (a.privateUntil > 0 || waivesFare(city, a.id)) continue;
     l.localFares += Math.min(a.spent, a.used * LOCAL_FARE);
   }
   l.growthGrant = Math.max(0, l.servicedResidents - 2500) * 50;

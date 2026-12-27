@@ -80,7 +80,7 @@ describe("Scripted mayor decisions", () => {
     const c = required(world.cities[0]);
     for (const p of strategies) {
       const prior = strategy(world, c, p, false, "managed");
-      const current = strategy(world, c, p);
+      const current = strategy(world, c, p, false, "revised");
       expect(strategy(world, c, p, false, "services-only")).toEqual(
         p === "services" ? current : prior,
       );
@@ -127,6 +127,89 @@ describe("Scripted mayor decisions", () => {
     c.assets.push(asset("local", "station", 0));
     expect(builds()).toBeFalse();
     expect(orders()).toContainEqual({ id: "rail_pact", partner: partner.seat });
+  });
+  it("isolates each mayor in single-policy experiments at every turn", () => {
+    const world = createWorld([mkSeatId(0), mkSeatId(1)], "isolate");
+    const c = required(world.cities[0]);
+    c.cash = 100 * CREDIT;
+    c.ledger.recurring = 10 * CREDIT;
+    for (let year = 0; year < 100; year += 5) {
+      world.year = year;
+      for (const policy of strategies) {
+        const before = strategy(world, c, policy, false, "revised");
+        const after = strategy(world, c, policy);
+        for (const changed of ["growth", "industry", "transit"] as const) {
+          expect(strategy(world, c, policy, false, `${changed}-alone`)).toEqual(
+            policy === changed ? after : before,
+          );
+        }
+        if (!["growth", "industry", "transit"].includes(policy)) expect(after).toEqual(before);
+      }
+    }
+  });
+  it("adds a parallel bus only on a busy starter corridor", () => {
+    const world = createWorld([mkSeatId(0), mkSeatId(1)], "busy");
+    const c = required(world.cities[0]);
+    world.year = 5;
+    c.ledger.recurring = 10 * CREDIT;
+    c.cash = 100 * CREDIT;
+    const route = () => {
+      const p = strategy(world, c, "transit");
+      if (p.kind !== "plan") throw Error("expected orders");
+      return p.orders.find((o) => o.id === "bus");
+    };
+    expect(route()).toBeUndefined();
+    const line = required(c.assets.find((a) => a.kind === "bus" && a.ward === 1));
+    line.used = line.capacity;
+    expect(route()).toMatchObject({ from: "Works", to: "Heights" });
+  });
+  it("connects one high-rent ward before expanding and waits when housing is unserviced", () => {
+    const world = createWorld([mkSeatId(0), mkSeatId(1)], "development");
+    const c = required(world.cities[0]);
+    c.cash = 100 * CREDIT;
+    c.ledger.recurring = 10 * CREDIT;
+    c.topics = ["Energy", "Planning"];
+    const orders = () => {
+      const p = strategy(world, c, "growth");
+      if (p.kind !== "plan") throw Error("expected growth orders");
+      return p.orders;
+    };
+    world.year = 10;
+    const ward = required(c.wards[1]);
+    ward.rent = 500;
+    const utilities = orders().filter((o) => ["waterworks", "sewers", "substation"].includes(o.id));
+    expect(utilities.map((o) => o.id).sort()).toEqual(["sewers", "substation", "waterworks"]);
+    expect(utilities.every((o) => o.ward === "Works")).toBeTrue();
+    world.year = 15;
+    const housing = () => orders().find((o) => o.id === "public_homes");
+    for (const o of utilities) {
+      expect(housing()).toBeUndefined();
+      c.assets.push(asset(o.id, o.id, ward.id));
+    }
+    expect(housing()?.ward).toBe("Works");
+    ward.servicedMarket = 0;
+    expect(housing()).toBeUndefined();
+  });
+  it("places freight in a production ward and avoids redundant new yards and factories", () => {
+    const world = createWorld([mkSeatId(0), mkSeatId(1)], "freight");
+    const c = required(world.cities[0]);
+    c.cash = 100 * CREDIT;
+    c.ledger.recurring = 10 * CREDIT;
+    c.topics = ["Logistics"];
+    const orders = () => {
+      const p = strategy(world, c, "industry");
+      if (p.kind !== "plan") throw Error("expected industry orders");
+      return p.orders;
+    };
+    expect(orders().some((o) => o.id === "factory")).toBeTrue();
+    c.assets.push(asset("built", "factory", 1));
+    expect(orders().some((o) => o.id === "factory")).toBeFalse();
+    world.year = 5;
+    const yard = () => orders().find((o) => o.id === "freight_yard");
+    expect(yard()?.ward).toBe("Works");
+    c.assets.push(asset("yard", "freight_yard", 1));
+    expect(yard()).toBeUndefined();
+    expect(orders().some((o) => o.id === "export_bid")).toBeTrue();
   });
   it("keeps silent caretaker results identical with both runners", () => {
     const fixture = { seed: "quiet", lineup: ["caretaker" as const, "caretaker" as const] };

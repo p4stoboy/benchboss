@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { mkSeatId } from "@benchboss/core";
+import { fund as allocate, ledger } from "../src/finance";
 import { asset, bill, dispatch, exposure, staff } from "../src/infrastructure";
 import { CREDIT, type World, required } from "../src/model";
-import { createWorld } from "../src/resolve";
+import { quote } from "../src/plans";
+import { createWorld, resolve } from "../src/resolve";
 import { book, copyRoutes, corridor, journey, reach, routes } from "../src/transport";
 
 function opening() {
@@ -213,6 +215,92 @@ describe("Infrastructure operation", () => {
   });
 });
 
+describe("Transport schedules", () => {
+  it("grows with return trips up to full capacity and sheds idle shifts the following year", () => {
+    for (const kind of ["bus", "metro"]) {
+      const { world, a } = opening();
+      const line = asset("line", kind, 0, 1);
+      a.assets = [line, asset("solar", "solar", 0)];
+      a.pay = 110;
+      const full = line.capacity;
+      const year = () => {
+        a.ledger = ledger(a.cash, world.cities.length);
+        allocate(a, ++world.year, 0);
+        staff(world);
+        dispatch(world);
+        expect(line.used).toBe(0);
+        expect(line.spent).toBe(line.allocated);
+        expect(line.slots).toBe(line.reverseSlots);
+        expect(line.capacity).toBe(full);
+        expect(line.wear).toBe(0);
+        return { cost: line.spent, crew: line.hires, seats: line.slots, power: line.power };
+      };
+      const openingRun = year();
+      expect(openingRun.crew).toBe(1);
+      expect(openingRun.seats).toBeGreaterThan(0);
+      expect(openingRun.seats).toBeLessThan(full);
+      let run = openingRun;
+      for (let i = 0; i < line.crew; i++) {
+        const inbound = required(journey(routes(world), 0, 1, 0, 0));
+        for (let n = 0; n < run.seats; n++) book(inbound);
+        expect(line.used).toBe(run.seats);
+        expect(book(inbound)).toBeFalse();
+        const next = year();
+        if (run.seats === full) {
+          expect(next).toEqual(run);
+          break;
+        }
+        expect(next.seats).toBeGreaterThan(run.seats);
+        expect(next.seats).toBeLessThanOrEqual(full);
+        expect(next.cost).toBeGreaterThan(run.cost);
+        expect(next.crew).toBeGreaterThan(run.crew);
+        expect(next.power).toBeGreaterThan(run.power);
+        run = next;
+      }
+      expect(run.seats).toBe(full);
+      expect(run.crew).toBe(line.crew);
+      // A quiet line still pays for the whole structure's maintenance.
+      expect(openingRun.cost * run.crew).toBeGreaterThan(run.cost);
+      const forecast = required(journey(copyRoutes(routes(world)), 0, 0, 0, 1));
+      for (let n = 0; n < full; n++) book(forecast);
+      expect(line.used).toBe(0);
+      expect(year()).toEqual(openingRun);
+    }
+  });
+
+  it("keeps starter and private lines at full frequency and quotes the smaller public handback", () => {
+    const { world, a } = opening();
+    const starter = required(a.assets.find((item) => item.kind === "bus"));
+    const line = asset("line", "bus", 0, 1);
+    line.privateUntil = world.year;
+    line.balance = 2 * CREDIT;
+    a.assets.push(line);
+    fund(world);
+    staff(world);
+    expect(starter.potential).toBe(starter.capacity);
+    expect(line.potential).toBe(line.capacity);
+    expect(line.hires).toBe(line.crew);
+    expect(line.spent).toBe(0);
+
+    world.year = 5;
+    line.privateUntil = world.year;
+    const caretaker = { kind: "caretaker" } as const;
+    const estimate = () => {
+      const q = quote(world, a, caretaker);
+      if (!q.ok) throw Error(q.reason);
+      return q.upkeep;
+    };
+    line.used = line.capacity;
+    const busy = estimate();
+    line.used = 0;
+    const quiet = estimate();
+    expect(quiet).toBeLessThan(busy);
+    const first = required(resolve(world, [caretaker, caretaker])[0]);
+    expect(first.ledger.upkeep).toBe(quiet);
+    expect(first.ledger.operating).toBe(quiet);
+  });
+});
+
 describe("Transport bookings", () => {
   it("refuses a stale itinerary without consuming its first leg and keeps forecast trips independent", () => {
     const { world, a } = opening();
@@ -264,7 +352,7 @@ describe("Transport bookings", () => {
     const { world, a } = opening();
     const route = asset("bus", "bus", 0, 1);
     route.privateUntil = world.year + 4;
-    route.balance = bill(route, 100);
+    route.balance = route.upkeep;
     a.assets = [route, asset("electric", "solar", 0)];
     fund(world);
     staff(world);

@@ -1,4 +1,4 @@
-import { type Asset, type Ward, type World, required } from "./model";
+import { type Asset, type City, type Ward, type World, required } from "./model";
 
 export const RAIL_FARE = 100;
 export const LOCAL_FARE = 100;
@@ -173,12 +173,16 @@ function enumerate(graph: Record<number, Edge[]>, corridors: Record<number, bool
   return { paths, corridors };
 }
 
+// A mayor can waive the fare on several different lines in one term.
+export function waivesFare(city: City, id: string) {
+  return city.active.some((o) => o.id === "fare_relief" && o.asset === id);
+}
+
 export function routes(world: World): Routes {
   const graph: Record<number, Edge[]> = {};
   const corridors: Record<number, boolean> = {};
   const terminal: Record<string, { depart: Seats; arrive: Seats; ward: number }> = {};
   for (const city of world.cities) {
-    const relief = city.active.find((o) => o.id === "fare_relief")?.asset;
     for (const a of city.assets) {
       if (a.kind === "station" && a.slots > 0) {
         terminal[`${city.id}/${a.id}`] = {
@@ -190,7 +194,7 @@ export function routes(world: World): Routes {
       }
       if (!["cycleway", "bus", "metro"].includes(a.kind)) continue;
       const walking = a.kind === "cycleway";
-      const fare = walking || a.id === relief ? 0 : a.privateUntil > 0 ? 200 : LOCAL_FARE;
+      const fare = walking || waivesFare(city, a.id) ? 0 : a.privateUntil > 0 ? 200 : LOCAL_FARE;
       const minutes = walking ? 20 : a.kind === "bus" ? 15 : 10;
       for (const reverse of [false, true]) {
         const capacity = reverse ? a.reverseSlots : a.slots;

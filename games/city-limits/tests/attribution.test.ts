@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { attribution } from "../sim/attribution";
-import { fixtures, type simulate } from "../sim/run";
+import { emptyMetrics, fixtures, type simulate } from "../sim/run";
 import { type Strategy, strategies } from "../sim/strategies";
 import { required } from "../src/model";
-import { outcomes } from "../src/population";
+import { outcomes, weights } from "../src/population";
 
 type Game = ReturnType<typeof simulate>;
 
@@ -53,9 +53,34 @@ function study(name: Strategy, target: number, schedule = fixtures(4)): Game[] {
 }
 
 const reruns = (games: Game[]) =>
-  games.filter((g) => g.some((r) => r.strategy === "transit" || r.strategy === "services"));
+  games.filter((g) => g.some((r) => ["transit", "growth", "industry"].includes(r.strategy)));
+
+const eight = fixtures(4).filter((f) => f.lineup.length === 8);
+const withoutTransport = (score: number): Game[] =>
+  study("transit", score, eight).map((game) =>
+    game.map((row) => ({ ...row, variant: "no-transport" })),
+  );
 
 describe("Council attribution", () => {
+  it("rejects one-sided measurements and shipments above actual output", () => {
+    const before = study("industry", 55);
+    const after = study("industry", 51);
+    const record = (games: Game[]) => {
+      for (const g of games) if (g.length === 8) for (const r of g) r.metrics = emptyMetrics();
+    };
+    const report = () => attribution(before, reruns(before), reruns(after), after);
+    expect(report()).not.toContain("Operating measurements");
+    record(after);
+    expect(report).toThrow("operating sample");
+    record(before);
+    const data = required(
+      after.flat().find((r) => r.metrics && r.strategy === "industry")?.metrics,
+    );
+    data.shipped = 1;
+    expect(report).toThrow("operating sample");
+    data.factory = data.filled = 1;
+    expect(report()).toContain("Operating measurements");
+  });
   it("reports every strategy and splits an interaction evenly across the two changes", () => {
     const result = attribution(
       study("transit", 45),
@@ -73,12 +98,12 @@ describe("Council attribution", () => {
       "| transit | -5.00 | 0.00 | 1.00 | 5.00 | 4.50 | 5.50 | -1.00 | 10.00 |",
     );
   });
-  it("reuses the proper same-referee outcomes where both revised mayors are absent", () => {
+  it("reuses the proper same-referee outcomes where all three updated mayors are absent", () => {
     const ahead = study("balanced", 55);
     const behind = study("balanced", 45);
     const result = attribution(ahead, reruns(behind), reruns(ahead), behind);
-    // Balanced starts in 78 fields without either changed strategy, none at eight seats.
-    expect(result).toContain("| balanced | 320 | 78 | 242 | 0 | -242 | -78 | 0 | -320 |");
+    // Balanced starts in 42 fields without a changed strategy, none at eight seats.
+    expect(result).toContain("| balanced | 320 | 42 | 278 | 0 | -278 | -42 | 0 | -320 |");
     expect(result).toContain("| balanced | 64 | 0 | 64 | 0 | -64 | 0 | 0 | -64 |");
   });
   it("weights starts equally, separates the eight-seat subset and ignores control rows and file order", () => {
@@ -112,19 +137,91 @@ describe("Council attribution", () => {
     expect(() => report(games.filter((g) => g.length === 8).slice(0, 32))).toThrow("Missing D");
     expect(() => report(extra.slice(1))).toThrow("Expected");
   });
-  it("checks the omitted orders and demands the complete eight-seat control schedule", () => {
-    const base = study("services", 45);
+  it("checks omitted orders and requires the complete eight-seat probe schedule", () => {
+    const base = study("transit", 45);
     const affected = reruns(base);
-    const cases = study("services", 55).filter((g) => g.length === 8);
-    const report = () => attribution(base, affected, affected, base, undefined, () => cases);
-    expect(report()).toContain("| services | childcare | 0 → 64 | 0.00% → 100.00% |");
+    const cases = study("transit", 55, eight);
+    const complete = base.concat(withoutTransport(55));
+    const report = () =>
+      attribution(complete, affected, affected, complete, undefined, (name) =>
+        name.endsWith("-no-transport") ? withoutTransport(55) : cases,
+      );
+    expect(report()).toContain("| transit | bus | 0 → 64 | 0.00% → 100.00% | 10.00 |");
     const actions = required(
-      required(required(cases[0]).find((r) => r.strategy === "services")).actions,
+      required(required(cases[0]).find((r) => r.strategy === "transit")).actions,
     );
-    actions.childcare = 1;
-    expect(report).toThrow("Unexpected order in probe-no-childcare");
+    actions.bus = 1;
+    expect(report).toThrow("Unexpected order in skip-bus");
     cases.pop();
     expect(report).toThrow("Expected 64");
+  });
+  it("splits the change in the no-transport advantage across scripts and rules", () => {
+    const result = attribution(
+      study("transit", 45).concat(withoutTransport(55)),
+      reruns(study("transit", 51)),
+      reruns(study("transit", 44)),
+      study("transit", 52).concat(withoutTransport(49)),
+      undefined,
+      (name) => {
+        if (name === "B-no-transport") return withoutTransport(55).reverse();
+        if (name === "C-no-transport") return withoutTransport(46);
+        if (name === "growth-alone") return study("growth", 55, eight);
+        if (name === "industry-alone") return study("industry", 55, eight);
+        return study("transit", 55, eight);
+      },
+    );
+    expect(result).toContain("| Growth only | 0 · 42.86% | 64 · 100.00% | 0 · 42.86% |");
+    expect(result).toContain("| Industry only | 0 · 42.86% | 0 · 42.86% | 64 · 100.00% |");
+    expect(result).toContain("| A | 0 → 64 | 45.00 → 55.00 | 10.00 |");
+    expect(result).toContain("| D | 64 → 0 | 52.00 → 49.00 | -3.00 |");
+    expect(result).toContain("| Wins | 64 | 0 | 0 | -64 | -64 | -64 | 0 | -128 |");
+    expect(result).toContain(
+      "| Mean score | 10.00 | 4.00 | 2.00 | -3.00 | -5.50 | -7.50 | 1.00 | -13.00 |",
+    );
+  });
+  it("keeps mobility losses and finance gains visible when the total score is unchanged", () => {
+    const base = study("transit", 50);
+    const affected = reruns(base);
+    const noTransport = withoutTransport(50);
+    const move = outcomes.indexOf("Mobility");
+    const money = outcomes.indexOf("Finances");
+    for (const game of noTransport) {
+      const transit = required(game.find((r) => r.strategy === "transit"));
+      // Offset the two ratings so the weighted score stays exactly 50.
+      transit.ratings[move] = 50 - required(weights[money]);
+      transit.ratings[money] = 50 + required(weights[move]);
+    }
+    const complete = base.concat(noTransport);
+    const report = attribution(complete, affected, affected, complete, undefined, (name) =>
+      name.endsWith("-no-transport") ? noTransport : base.filter((g) => g.length === 8),
+    );
+    const row = required(report.split("\n").find((line) => line.startsWith("| A | 64 → 64")));
+    const values = row.split("|").slice(4, 7).map(Number);
+    expect(values[0]).toBe(0);
+    expect(required(values[1])).toBeLessThan(0);
+    expect(values[2]).toBe(-required(values[1]));
+  });
+  it("rejects missing, contaminated or incorrectly labelled no-transport rows in any arm", () => {
+    const base = study("transit", 45);
+    const affected = reruns(base);
+    const complete = base.concat(withoutTransport(55));
+    const other = study("transit", 55, eight);
+    const report = (a: Game[], b: Game[]) =>
+      attribution(a, affected, affected, complete, undefined, (name) =>
+        name === "B-no-transport" ? b : other,
+      );
+    expect(() => report(base, withoutTransport(55))).toThrow(
+      "Expected 64 no-transport matches in A",
+    );
+    expect(() => report(complete, other)).toThrow("Expected 64 no-transport matches in B");
+    const b = withoutTransport(55);
+    const actions = required(
+      required(required(b[0]).find((r) => r.strategy === "transit")).actions,
+    );
+    actions.fare_relief = 1;
+    expect(() => report(complete, b)).toThrow("Unexpected order in B");
+    b.push(required(b[0]));
+    expect(() => report(complete, b)).toThrow("Duplicate B no-transport");
   });
   it("rejects missing, duplicated, unexpected or reordered baselines", () => {
     const games = study("transit", 50);

@@ -1,13 +1,13 @@
 # City Limits council attribution
 
-| Arm | Referee | Transit and Services scripts |
+| Arm | Referee | Transit, Growth and Industry scripts |
 | --- | --- | --- |
-| A | 1.3.0 | Original |
-| B | 1.3.0 | Revised |
-| C | 1.4.0 | Original |
-| D | 1.4.0 | Revised |
+| A | `dccf74a` | Original |
+| B | `dccf74a` | Updated |
+| C | Updated | Original |
+| D | Updated | Updated |
 
-Each arm uses the same seeds and seat orders. B and C rerun the 424 matches containing Transit or Services. The remaining 184 use A and D respectively. The two scripts change together. Script contributions for unchanged strategies such as Balanced measure their response to revised opponents.
+Each arm uses the same seeds and seat orders. B and C rerun the 510 matches containing Transit, Growth or Industry. The remaining 98 use A and D respectively. The three scripts change together. Script contributions for unchanged strategies such as Balanced measure their response to revised opponents.
 
 Each start counts equally. Shared firsts count as wins. Opponents beaten gives half credit for ties. Score margin subtracts the mean rival score in the same match. Reversed seats share seeds.
 
@@ -19,40 +19,40 @@ The script contribution averages B − A and D − C. The rule contribution aver
 
 | Strategy | A | B | C | D | Scripts | Rules | Interaction | Total change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| balanced | 218 | 130 | 245 | 147 | -93 | 22 | -10 | -71 |
-| transit | 2 | 143 | 1 | 167 | 153.5 | 11.5 | 25 | 165 |
-| services | 33 | 120 | 57 | 106 | 68 | 5 | -38 | 73 |
-| caretaker | 21 | 16 | 23 | 22 | -3 | 4 | 4 | 1 |
-| growth | 59 | 18 | 55 | 23 | -36.5 | 0.5 | 9 | -36 |
-| industry | 30 | 9 | 28 | 11 | -19 | 0 | 4 | -19 |
-| green | 126 | 79 | 110 | 72 | -42.5 | -11.5 | 9 | -54 |
-| austerity | 119 | 93 | 89 | 60 | -27.5 | -31.5 | -3 | -59 |
+| transit | 167 | 187 | 234 | 229 | 7.5 | 54.5 | -25 | 62 |
+| growth | 23 | 65 | 20 | 58 | 40 | -5 | -4 | 35 |
+| industry | 11 | 101 | 10 | 94 | 87 | -4 | -6 | 83 |
+| caretaker | 22 | 23 | 17 | 20 | 2 | -4 | 2 | -2 |
+| services | 106 | 77 | 97 | 61 | -32.5 | -12.5 | -7 | -45 |
+| green | 72 | 44 | 63 | 42 | -24.5 | -5.5 | 7 | -30 |
+| austerity | 60 | 46 | 65 | 48 | -15.5 | 3.5 | -3 | -12 |
+| balanced | 147 | 65 | 102 | 56 | -64 | -27 | 36 | -91 |
 
 ### Opponents beaten (%) · changes in percentage points
 
 | Strategy | A | B | C | D | Scripts | Rules | Interaction | Total change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| balanced | 88.16 | 68.41 | 90.23 | 70.49 | -19.74 | 2.08 | 0.02 | -17.67 |
-| transit | 7.72 | 74.03 | 6.05 | 80.40 | 70.33 | 2.35 | 8.04 | 72.68 |
-| services | 30.73 | 69.34 | 46.78 | 65.53 | 28.68 | 6.12 | -19.86 | 34.81 |
-| caretaker | 27.32 | 20.30 | 24.75 | 20.90 | -5.44 | -0.99 | 3.17 | -6.42 |
-| growth | 51.06 | 21.22 | 49.93 | 24.70 | -27.54 | 1.18 | 4.60 | -26.36 |
-| industry | 45.31 | 25.22 | 40.98 | 23.97 | -18.55 | -2.79 | 3.08 | -21.34 |
-| green | 76.64 | 62.31 | 75.64 | 60.47 | -14.75 | -1.42 | -0.84 | -16.17 |
-| austerity | 73.06 | 59.17 | 65.63 | 53.54 | -12.99 | -6.53 | 1.79 | -19.52 |
+| transit | 80.40 | 82.85 | 90.22 | 90.17 | 1.20 | 8.57 | -2.49 | 9.77 |
+| growth | 24.70 | 48.75 | 23.54 | 47.75 | 24.13 | -1.08 | 0.15 | 23.05 |
+| industry | 23.97 | 62.31 | 23.06 | 63.26 | 39.27 | 0.03 | 1.86 | 39.29 |
+| caretaker | 20.90 | 16.88 | 20.04 | 15.48 | -4.29 | -1.13 | -0.54 | -5.42 |
+| services | 65.53 | 54.41 | 65.12 | 49.52 | -13.36 | -2.65 | -4.48 | -16.01 |
+| green | 60.47 | 42.14 | 60.70 | 42.62 | -18.21 | 0.35 | 0.25 | -17.86 |
+| austerity | 53.54 | 42.54 | 54.06 | 41.22 | -11.92 | -0.40 | -1.84 | -12.32 |
+| balanced | 70.49 | 50.13 | 63.26 | 49.99 | -16.82 | -3.69 | 7.09 | -20.51 |
 
 ### Mean score margin over rivals (points)
 
 | Strategy | A | B | C | D | Scripts | Rules | Interaction | Total change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| balanced | 0.93 | 0.43 | 0.96 | 0.43 | -0.51 | 0.02 | -0.02 | -0.50 |
-| transit | -0.92 | 0.60 | -0.91 | 0.75 | 1.59 | 0.08 | 0.14 | 1.67 |
-| services | -0.39 | 0.43 | -0.08 | 0.38 | 0.64 | 0.14 | -0.36 | 0.78 |
-| caretaker | -0.42 | -0.63 | -0.46 | -0.62 | -0.19 | -0.02 | 0.05 | -0.21 |
-| growth | -0.03 | -0.70 | -0.09 | -0.70 | -0.64 | -0.02 | 0.06 | -0.66 |
-| industry | -0.12 | -0.49 | -0.19 | -0.53 | -0.35 | -0.06 | 0.03 | -0.41 |
-| green | 0.57 | 0.31 | 0.51 | 0.20 | -0.28 | -0.09 | -0.05 | -0.37 |
-| austerity | 0.38 | 0.05 | 0.27 | 0.08 | -0.26 | -0.04 | 0.14 | -0.30 |
+| transit | 0.75 | 0.77 | 1.12 | 1.00 | -0.05 | 0.30 | -0.14 | 0.25 |
+| growth | -0.70 | -0.07 | -0.79 | -0.12 | 0.65 | -0.07 | 0.04 | 0.57 |
+| industry | -0.53 | 0.33 | -0.60 | 0.35 | 0.90 | -0.03 | 0.09 | 0.88 |
+| caretaker | -0.62 | -0.83 | -0.65 | -0.92 | -0.24 | -0.06 | -0.06 | -0.30 |
+| services | 0.38 | 0.14 | 0.40 | 0.06 | -0.29 | -0.03 | -0.09 | -0.32 |
+| green | 0.20 | -0.13 | 0.23 | -0.12 | -0.34 | 0.02 | -0.02 | -0.32 |
+| austerity | 0.08 | -0.17 | 0.05 | -0.20 | -0.25 | -0.03 | 0.00 | -0.28 |
+| balanced | 0.43 | -0.05 | 0.26 | -0.04 | -0.39 | -0.08 | 0.19 | -0.48 |
 
 ## Eight seats · 64 matches · 64 starts per strategy
 
@@ -60,40 +60,59 @@ The script contribution averages B − A and D − C. The rule contribution aver
 
 | Strategy | A | B | C | D | Scripts | Rules | Interaction | Total change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| balanced | 36 | 13 | 47 | 22 | -24 | 10 | -2 | -14 |
-| transit | 0 | 22 | 0 | 23 | 22.5 | 0.5 | 1 | 23 |
-| services | 0 | 16 | 2 | 10 | 12 | -2 | -8 | 10 |
+| transit | 23 | 31 | 35 | 30 | 1.5 | 5.5 | -13 | 7 |
+| growth | 0 | 7 | 0 | 7 | 7 | 0 | 0 | 7 |
+| industry | 1 | 13 | 0 | 17 | 14.5 | 1.5 | 5 | 16 |
 | caretaker | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| growth | 7 | 0 | 5 | 0 | -6 | -1 | 2 | -7 |
-| industry | 0 | 0 | 0 | 1 | 0.5 | 0.5 | 1 | 1 |
-| green | 10 | 6 | 6 | 5 | -2.5 | -2.5 | 3 | -5 |
-| austerity | 11 | 7 | 4 | 3 | -2.5 | -5.5 | 3 | -8 |
+| services | 10 | 10 | 13 | 6 | -3.5 | -0.5 | -7 | -4 |
+| green | 5 | 1 | 5 | 0 | -4.5 | -0.5 | -1 | -5 |
+| austerity | 3 | 0 | 3 | 1 | -2.5 | 0.5 | 1 | -2 |
+| balanced | 22 | 2 | 8 | 3 | -12.5 | -6.5 | 15 | -19 |
 
 ### Opponents beaten (%) · changes in percentage points
 
 | Strategy | A | B | C | D | Scripts | Rules | Interaction | Total change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| balanced | 88.17 | 63.39 | 93.97 | 74.78 | -21.99 | 8.59 | 5.58 | -13.39 |
-| transit | 11.61 | 75.45 | 8.71 | 83.71 | 69.42 | 2.68 | 11.16 | 72.10 |
-| services | 22.77 | 71.21 | 39.29 | 65.18 | 37.17 | 5.25 | -22.54 | 42.41 |
-| caretaker | 27.68 | 22.77 | 22.77 | 15.40 | -6.14 | -6.14 | -2.46 | -12.28 |
-| growth | 57.59 | 18.30 | 59.15 | 18.75 | -39.84 | 1.00 | -1.12 | -38.84 |
-| industry | 46.43 | 29.46 | 38.62 | 29.69 | -12.95 | -3.79 | 8.04 | -16.74 |
-| green | 75.67 | 64.29 | 73.66 | 59.38 | -12.83 | -3.46 | -2.90 | -16.29 |
-| austerity | 70.09 | 55.13 | 63.84 | 53.13 | -12.83 | -4.13 | 4.24 | -16.96 |
+| transit | 83.71 | 79.46 | 88.39 | 88.39 | -2.12 | 6.81 | 4.24 | 4.69 |
+| growth | 18.75 | 56.47 | 22.32 | 52.46 | 33.93 | -0.22 | -7.59 | 33.71 |
+| industry | 29.69 | 66.74 | 23.88 | 71.65 | 42.41 | -0.45 | 10.71 | 41.96 |
+| caretaker | 15.40 | 9.60 | 16.52 | 8.71 | -6.81 | 0.11 | -2.01 | -6.70 |
+| services | 65.18 | 56.25 | 68.53 | 52.46 | -12.50 | -0.22 | -7.14 | -12.72 |
+| green | 59.38 | 46.65 | 61.61 | 42.63 | -15.85 | -0.89 | -6.25 | -16.74 |
+| austerity | 53.13 | 38.62 | 54.02 | 37.05 | -15.74 | -0.33 | -2.46 | -16.07 |
+| balanced | 74.78 | 46.21 | 64.73 | 46.65 | -23.33 | -4.80 | 10.49 | -28.12 |
 
 ### Mean score margin over rivals (points)
 
 | Strategy | A | B | C | D | Scripts | Rules | Interaction | Total change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| balanced | 0.88 | 0.36 | 1.05 | 0.55 | -0.51 | 0.19 | 0.02 | -0.32 |
-| transit | -0.73 | 0.60 | -0.78 | 0.76 | 1.43 | 0.05 | 0.20 | 1.49 |
-| services | -0.54 | 0.42 | -0.22 | 0.32 | 0.75 | 0.11 | -0.41 | 0.86 |
-| caretaker | -0.41 | -0.68 | -0.58 | -0.78 | -0.23 | -0.14 | 0.08 | -0.37 |
-| growth | 0.10 | -0.74 | 0.14 | -0.77 | -0.88 | 0.01 | -0.07 | -0.87 |
-| industry | -0.11 | -0.35 | -0.25 | -0.36 | -0.17 | -0.08 | 0.14 | -0.25 |
-| green | 0.46 | 0.34 | 0.44 | 0.23 | -0.16 | -0.07 | -0.08 | -0.23 |
-| austerity | 0.34 | 0.05 | 0.20 | 0.04 | -0.23 | -0.08 | 0.13 | -0.30 |
+| transit | 0.76 | 0.70 | 0.97 | 0.90 | -0.06 | 0.21 | -0.01 | 0.15 |
+| growth | -0.77 | 0.12 | -0.72 | 0.00 | 0.81 | -0.03 | -0.16 | 0.77 |
+| industry | -0.36 | 0.37 | -0.53 | 0.52 | 0.89 | -0.01 | 0.33 | 0.88 |
+| caretaker | -0.78 | -0.91 | -0.81 | -0.93 | -0.12 | -0.03 | 0.01 | -0.15 |
+| services | 0.32 | 0.14 | 0.40 | 0.04 | -0.27 | -0.01 | -0.17 | -0.28 |
+| green | 0.23 | -0.09 | 0.26 | -0.12 | -0.35 | 0.00 | -0.05 | -0.35 |
+| austerity | 0.04 | -0.25 | 0.10 | -0.36 | -0.37 | -0.03 | -0.17 | -0.39 |
+| balanced | 0.55 | -0.08 | 0.34 | -0.07 | -0.53 | -0.10 | 0.22 | -0.63 |
+
+## Operating measurements at eight seats
+
+Means at years 5, 10, …, 100 across 64 matches per side. Transport counts only new bus and metro lines. Seats include both directions. Factories include starter sites. Homes count dwellings, including vacancies.
+
+| Mayor | Per sampled year | A | D |
+| --- | --- | ---: | ---: |
+| transit | Bus and metro lines | 3.68 | 2.12 |
+| transit | Powered seats | 1248.31 | 166.65 |
+| transit | Boardings | 64.65 | 38.27 |
+| transit | Power units | 124.98 | 18.92 |
+| transit | Staff | 21.45 | 2.74 |
+| transit | Operating credits | 2.39 | 0.69 |
+| growth | Available homes | 1300.00 | 1190.38 |
+| growth | Serviced homes | 1158.52 | 1183.96 |
+| growth | Homes without full service | 141.48 | 6.42 |
+| industry | Factory capacity | 1256.00 | 520.00 |
+| industry | Factory jobs filled | 387.22 | 410.27 |
+| industry | Freight units shipped | 81.76 | 158.91 |
 
 ## Holdout at eight seats · 32 matches · 32 starts per strategy
 
@@ -101,61 +120,86 @@ The script contribution averages B − A and D − C. The rule contribution aver
 
 | Strategy | A | B | C | D | Scripts | Rules | Interaction | Total change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| balanced | 24 | 5 | 23 | 6 | -18 | 0 | 2 | -18 |
-| transit | 0 | 9 | 0 | 11 | 10 | 1 | 2 | 11 |
-| services | 0 | 8 | 0 | 11 | 9.5 | 1.5 | 3 | 11 |
-| caretaker | 0 | 0 | 0 | 1 | 0.5 | 0.5 | 1 | 1 |
-| growth | 1 | 0 | 1 | 0 | -1 | 0 | 0 | -1 |
-| industry | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| green | 4 | 7 | 7 | 0 | -2 | -2 | -10 | -4 |
-| austerity | 3 | 3 | 1 | 3 | 1 | -1 | 2 | 0 |
+| transit | 11 | 11 | 16 | 17 | 0.5 | 5.5 | 1 | 6 |
+| growth | 0 | 1 | 0 | 3 | 2 | 1 | 2 | 3 |
+| industry | 0 | 14 | 0 | 4 | 9 | -5 | -10 | 4 |
+| caretaker | 1 | 0 | 0 | 0 | -0.5 | -0.5 | 1 | -1 |
+| services | 11 | 2 | 10 | 3 | -8 | 0 | 2 | -8 |
+| green | 0 | 0 | 1 | 1 | 0 | 1 | 0 | 1 |
+| austerity | 3 | 1 | 1 | 0 | -1.5 | -1.5 | 1 | -3 |
+| balanced | 6 | 3 | 4 | 4 | -1.5 | -0.5 | 3 | -2 |
 
 ### Opponents beaten (%) · changes in percentage points
 
 | Strategy | A | B | C | D | Scripts | Rules | Interaction | Total change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| balanced | 92.41 | 52.23 | 93.75 | 66.07 | -33.93 | 7.59 | 12.50 | -26.34 |
-| transit | 8.48 | 74.55 | 13.39 | 79.02 | 65.85 | 4.69 | -0.45 | 70.54 |
-| services | 24.55 | 70.54 | 33.48 | 73.21 | 42.86 | 5.80 | -6.25 | 48.66 |
-| caretaker | 33.93 | 21.88 | 20.98 | 21.43 | -5.80 | -6.70 | 12.50 | -12.50 |
-| growth | 56.70 | 16.52 | 39.29 | 16.96 | -31.25 | -8.48 | 17.86 | -39.73 |
-| industry | 39.29 | 34.82 | 49.11 | 28.13 | -12.72 | 1.56 | -16.52 | -11.16 |
-| green | 76.34 | 73.66 | 78.57 | 62.50 | -9.38 | -4.46 | -13.39 | -13.84 |
-| austerity | 68.30 | 55.80 | 71.43 | 52.68 | -15.63 | 0.00 | -6.25 | -15.63 |
+| transit | 79.02 | 75.45 | 86.16 | 90.63 | 0.45 | 11.16 | 8.04 | 11.61 |
+| growth | 16.96 | 52.23 | 16.52 | 51.79 | 35.27 | -0.45 | 0.00 | 34.82 |
+| industry | 28.13 | 80.36 | 28.57 | 68.30 | 45.98 | -5.80 | -12.50 | 40.18 |
+| caretaker | 21.43 | 8.04 | 14.73 | 6.70 | -10.71 | -4.02 | 5.36 | -14.73 |
+| services | 73.21 | 55.36 | 75.45 | 53.12 | -20.09 | 0.00 | -4.46 | -20.09 |
+| green | 62.50 | 49.11 | 60.71 | 46.87 | -13.62 | -2.01 | -0.45 | -15.63 |
+| austerity | 52.68 | 36.16 | 49.11 | 29.91 | -17.86 | -4.91 | -2.68 | -22.77 |
+| balanced | 66.07 | 43.30 | 68.75 | 52.68 | -19.42 | 6.03 | 6.70 | -13.39 |
 
 ### Mean score margin over rivals (points)
 
 | Strategy | A | B | C | D | Scripts | Rules | Interaction | Total change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| balanced | 1.03 | 0.14 | 1.09 | 0.42 | -0.78 | 0.17 | 0.22 | -0.61 |
-| transit | -0.86 | 0.59 | -0.74 | 0.66 | 1.43 | 0.10 | -0.06 | 1.52 |
-| services | -0.52 | 0.44 | -0.37 | 0.49 | 0.91 | 0.10 | -0.11 | 1.00 |
-| caretaker | -0.44 | -0.64 | -0.56 | -0.60 | -0.12 | -0.04 | 0.17 | -0.16 |
-| growth | 0.11 | -0.85 | -0.28 | -0.80 | -0.74 | -0.17 | 0.45 | -0.91 |
-| industry | -0.18 | -0.23 | -0.14 | -0.41 | -0.16 | -0.07 | -0.22 | -0.23 |
-| green | 0.51 | 0.47 | 0.54 | 0.29 | -0.15 | -0.07 | -0.21 | -0.23 |
-| austerity | 0.34 | 0.09 | 0.46 | -0.05 | -0.38 | -0.01 | -0.25 | -0.39 |
+| transit | 0.66 | 0.64 | 0.95 | 0.94 | -0.02 | 0.29 | 0.02 | 0.28 |
+| growth | -0.80 | 0.03 | -0.88 | 0.05 | 0.88 | -0.03 | 0.10 | 0.84 |
+| industry | -0.41 | 0.72 | -0.42 | 0.38 | 0.97 | -0.18 | -0.32 | 0.79 |
+| caretaker | -0.60 | -0.99 | -1.06 | -1.02 | -0.18 | -0.24 | 0.43 | -0.42 |
+| services | 0.49 | 0.12 | 0.63 | 0.05 | -0.47 | 0.04 | -0.21 | -0.43 |
+| green | 0.29 | 0.06 | 0.28 | -0.06 | -0.28 | -0.06 | -0.11 | -0.35 |
+| austerity | -0.05 | -0.46 | 0.03 | -0.35 | -0.39 | 0.09 | 0.04 | -0.30 |
+| balanced | 0.42 | -0.12 | 0.48 | 0.00 | -0.51 | 0.09 | 0.05 | -0.41 |
 
-## Policy and rule checks at eight seats
+## Policy controls at eight seats
 
-Each control uses the same 64 starts. Omissions remove chosen orders after planning under 1.3.0. The mayor can respond next turn.
+Each control uses the same 64 starts. Omissions remove orders after planning, leaving the slot unused for that turn. All mayors can adapt later. Positive changes favour omitting those orders. Mobility and finances show contributions to the mean score in points.
 
-| Original policy | Orders removed | Wins before → after | Opponents beaten before → after |
-| --- | --- | ---: | ---: |
-| services | welfare | 0 → 3 | 22.77% → 54.69% |
-| services | childcare | 0 → 40 | 22.77% → 90.85% |
-| transit | station, rail_pact | 0 → 0 | 11.61% → 7.37% |
-| balanced | clinic, school, childcare, elder_care | 36 → 1 | 88.17% → 43.08% |
-| balanced | retrofit | 36 → 26 | 88.17% → 81.47% |
+### Removing specific orders from A
 
-Each cell shows wins and opponents beaten. Rows from B to D add rule changes in sequence with the revised scripts fixed. These increments depend on the order. The final two rows change one policy at a time under the new rules.
+| Policy | Orders removed | Wins | Opponents beaten | Δ score | Δ mobility | Δ finances |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| transit | bus | 23 → 31 | 83.71% → 84.82% | 0.01 | -0.02 | 0.10 |
+| transit | metro | 23 → 31 | 83.71% → 85.94% | 0.07 | -0.09 | 0.15 |
+| transit | cycleway | 23 → 22 | 83.71% → 80.58% | -0.11 | -0.01 | 0.05 |
+| transit | fare_relief | 23 → 19 | 83.71% → 79.24% | -0.06 | 0.00 | -0.06 |
+| transit | station, rail_pact | 23 → 22 | 83.71% → 81.70% | 0.00 | 0.00 | 0.01 |
+| growth | welcome | 0 → 0 | 18.75% → 19.87% | -0.05 | -0.01 | 0.04 |
+| growth | infill, public_homes | 0 → 3 | 18.75% → 57.37% | 0.83 | 0.13 | -0.04 |
+| industry | factory | 1 → 0 | 29.69% → 12.28% | -2.09 | -0.32 | -0.32 |
+| industry | freight_yard, export_bid | 1 → 0 | 29.69% → 34.60% | 0.07 | -0.02 | 0.02 |
+| industry | employer_levy | 1 → 0 | 29.69% → 29.69% | -0.10 | -0.01 | 0.02 |
 
-| Configuration | Balanced | Transit | Services |
+### Changing one script under the updated rules
+
+Each cell shows wins and the share of opponents beaten. C keeps all original scripts. The next three rows each update one script. D updates all three.
+
+| Configuration | Transit | Growth | Industry |
 | --- | ---: | ---: | ---: |
-| B · original referee | 13 · 63.39% | 22 · 75.45% | 16 · 71.21% |
-| Add routing and vehicle traffic | 12 · 63.62% | 30 · 82.37% | 10 · 66.52% |
-| Add municipal fare recovery | 19 · 71.65% | 27 · 82.37% | 8 · 68.08% |
-| D · add current-year welfare | 22 · 74.78% | 23 · 83.71% | 10 · 65.18% |
-| C · new referee with original policies | 47 · 93.97% | 0 · 8.71% | 2 · 39.29% |
-| New referee with only Transit revised | 29 · 80.58% | 26 · 86.61% | 1 · 31.25% |
-| New referee with only Services revised | 30 · 83.71% | 0 · 7.37% | 23 · 80.80% |
+| C · original scripts | 35 · 88.39% | 0 · 22.32% | 0 · 23.88% |
+| Transit only | 47 · 95.09% | 0 · 22.77% | 0 · 25.00% |
+| Growth only | 39 · 88.17% | 3 · 59.15% | 0 · 15.40% |
+| Industry only | 29 · 87.05% | 0 · 18.08% | 19 · 76.79% |
+| D · updated scripts | 30 · 88.39% | 7 · 52.46% | 17 · 71.65% |
+
+### Removing all new transport orders
+
+Only Transit omits the transport orders. Its starter network stays in place. Each row compares the full plan with the omission under the same rules and scripts.
+
+| Arm | Wins | Mean score | Δ score | Δ mobility | Δ finances |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 23 → 42 | 76.50 → 76.75 | 0.25 | -0.09 | 0.34 |
+| B | 31 → 34 | 76.36 → 76.46 | 0.10 | -0.09 | 0.29 |
+| C | 35 → 42 | 76.68 → 76.75 | 0.06 | -0.06 | 0.17 |
+| D | 30 → 34 | 76.48 → 76.46 | -0.02 | -0.07 | 0.15 |
+
+The same attribution formula applies to the advantage of skipping transport. Negative contributions narrow that advantage.
+
+| Omission effect | A | B | C | D | Scripts | Rules | Interaction | Total change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Wins | 19 | 3 | 7 | 4 | -9.5 | -5.5 | 13 | -15 |
+| Mean score | 0.25 | 0.10 | 0.06 | -0.02 | -0.12 | -0.15 | 0.06 | -0.27 |

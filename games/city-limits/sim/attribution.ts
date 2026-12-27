@@ -1,45 +1,49 @@
 import { join } from "node:path";
-import { required } from "../src/model";
+import { CREDIT, required } from "../src/model";
+import { outcomes, weights } from "../src/population";
 import { read } from "./compare";
 import { verify } from "./report";
-import { fixtures, omissions, type simulate } from "./run";
+import { emptyMetrics, fixtures, omissions, type simulate, transportOrders } from "./run";
 import { type Strategy, strategies } from "./strategies";
 
-// A and D supply complete council baselines for 1.3.0 and 1.4.0. B and C supply
-// every field with Services or Transit under swapped scripts. In fields with
-// neither mayor the scripts cannot differ, so B reuses A and C reuses D.
-// Match by seed and ordered lineup, ignoring nonbaseline controls. Reject
-// missing, duplicate, unfinished or unexpected baselines in any arm. Optional
-// holdout inputs repeat the design on separate eight-seat fixture blocks.
+// A and D provide full council schedules. B and C replay every field
+// involving a changed script. For unaffected fields the policies are
+// identical, so B can reuse A and C can reuse D at the same referee.
+// The holdout repeats the design on separate eight-seat fixture blocks.
 type Game = ReturnType<typeof simulate>;
 type Schedule = ReturnType<typeof fixtures>;
 type Arms = [a: Game[], b: Game[], c: Game[], d: Game[]];
 const key = (seed: string, lineup: Strategy[]) => JSON.stringify([seed, lineup]);
-const affected = ({ lineup }: Schedule[number]) =>
-  lineup.includes("services") || lineup.includes("transit");
+const focus: Strategy[] = ["transit", "growth", "industry"];
+const affected = ({ lineup }: Schedule[number]) => lineup.some((s) => focus.includes(s));
 
-function align(arm: string, games: Game[], schedule: Schedule, reuse?: Game[]) {
+function align(
+  arm: string,
+  games: Game[],
+  schedule: Schedule,
+  { reuse, variant = "baseline" }: { reuse?: Game[]; variant?: "baseline" | "no-transport" } = {},
+) {
   const index: Record<string, Game> = {};
   for (const game of games) {
     const first = required(game[0]);
-    if (first.variant !== "baseline") continue;
+    if (first.variant !== variant) continue;
     verify(game);
     if (game.some((r) => !r.activity)) throw Error(`${arm} requires council data`);
     const id = key(
       first.seed,
       game.map((r) => r.strategy),
     );
-    if (index[id]) throw Error(`Duplicate ${arm} baseline ${id}`);
+    if (index[id]) throw Error(`Duplicate ${arm} ${variant} ${id}`);
     index[id] = game;
   }
   const expected = reuse ? schedule.filter(affected).length : schedule.length;
   if (Object.keys(index).length !== expected)
-    throw Error(`Expected ${expected} baselines in ${arm}`);
+    throw Error(`Expected ${expected} ${variant} matches in ${arm}`);
   return schedule.map((f, i) => {
     if (reuse && !affected(f)) return required(reuse[i]);
     const id = key(f.seed, f.lineup);
     const game = index[id];
-    if (!game) throw Error(`Missing ${arm} baseline ${id}`);
+    if (!game) throw Error(`Missing ${arm} ${variant} ${id}`);
     return game;
   });
 }
@@ -47,18 +51,32 @@ function align(arm: string, games: Game[], schedule: Schedule, reuse?: Game[]) {
 function matched([a, b, c, d]: Arms, schedule: Schedule): Arms {
   const old = align("A", a, schedule);
   const current = align("D", d, schedule);
-  return [old, align("B", b, schedule, old), align("C", c, schedule, current), current];
+  return [
+    old,
+    align("B", b, schedule, { reuse: old }),
+    align("C", c, schedule, { reuse: current }),
+    current,
+  ];
 }
+
+const mobility = outcomes.indexOf("Mobility");
+const finances = outcomes.indexOf("Finances");
 
 function summary(games: Game[], name: Strategy) {
   let starts = 0;
   let wins = 0;
   let share = 0;
   let margin = 0;
+  let score = 0;
+  let mobilityPoints = 0;
+  let financePoints = 0;
   for (const game of games) {
     const city = game.find((r) => r.strategy === name);
     if (!city) continue;
     starts++;
+    score += city.score;
+    mobilityPoints += (required(city.ratings[mobility]) * required(weights[mobility])) / 100;
+    financePoints += (required(city.ratings[finances]) * required(weights[finances])) / 100;
     if (city.rank === 1) wins++;
     const rivals = game.filter((r) => r !== city);
     const beaten = rivals.filter((r) => r.score < city.score).length;
@@ -66,12 +84,25 @@ function summary(games: Game[], name: Strategy) {
     share += (beaten + tied / 2) / rivals.length;
     margin += city.score - rivals.reduce((sum, r) => sum + r.score, 0) / rivals.length;
   }
-  return { starts, wins, share: (100 * share) / starts, margin: margin / starts };
+  return {
+    starts,
+    wins,
+    share: (100 * share) / starts,
+    margin: margin / starts,
+    score: score / starts,
+    mobility: mobilityPoints / starts,
+    finances: financePoints / starts,
+  };
 }
 
-const focus: Strategy[] = ["balanced", "transit", "services"];
 const order = [...focus, ...strategies.filter((p) => !focus.includes(p))];
 const fixed = (x: number) => x.toFixed(2).replace(/^-0\.00$/, "0.00");
+
+function effects(a: number, b: number, c: number, d: number) {
+  const scripts = (b - a + (d - c)) / 2;
+  const rules = (c - a + (d - b)) / 2;
+  return [a, b, c, d, scripts, rules, d - c - b + a, d - a];
+}
 
 function section(label: string, [a, b, c, d]: Arms) {
   const results = order.map((name) => ({
@@ -98,13 +129,7 @@ function section(label: string, [a, b, c, d]: Arms) {
       "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     );
     for (const row of results) {
-      const A = row.a[field];
-      const B = row.b[field];
-      const C = row.c[field];
-      const D = row.d[field];
-      const scripts = (B - A + (D - C)) / 2;
-      const rules = (C - A + (D - B)) / 2;
-      const values = [A, B, C, D, scripts, rules, D - C - B + A, D - A];
+      const values = effects(row.a[field], row.b[field], row.c[field], row.d[field]);
       lines.push(
         `| ${row.name} | ${values.map((v) => (field === "wins" ? String(v) : fixed(v))).join(" | ")} |`,
       );
@@ -115,54 +140,162 @@ function section(label: string, [a, b, c, d]: Arms) {
 
 type Load = (name: string) => Game[];
 
-// Keep the same 64 end-to-end simulations in every contrast. Only the
-// omitted orders are fixed. Every later decision may respond to the new city.
-function controls([a, b, c, d]: Arms, load: Load) {
+function checkOmission(name: string, games: Game[], policy: Strategy, ids: readonly string[]) {
+  for (const g of games) {
+    const actions = required(required(g.find((r) => r.strategy === policy)).actions);
+    if (ids.some((id) => actions[id])) throw Error(`Unexpected order in ${name}`);
+  }
+}
+
+type Summary = ReturnType<typeof summary>;
+const deltas = (before: Summary, after: Summary) =>
+  [after.score - before.score, after.mobility - before.mobility, after.finances - before.finances]
+    .map(fixed)
+    .join(" | ");
+
+function controls(arms: Arms, original: Game[], current: Game[], load: Load) {
+  const [a, , c, d] = arms;
   const schedule = fixtures(4).filter((f) => f.lineup.length === 8);
   const extra = (name: string) => align(name, load(name), schedule);
   const lines = [
-    "## Policy and rule checks at eight seats",
+    "## Policy controls at eight seats",
     "",
-    "Each control uses the same 64 starts. Omissions remove chosen orders after planning under 1.3.0. The mayor can respond next turn.",
+    "Each control uses the same 64 starts. Omissions remove orders after planning, leaving the slot unused for that turn. All mayors can adapt later. Positive changes favour omitting those orders. Mobility and finances show contributions to the mean score in points.",
     "",
-    "| Original policy | Orders removed | Wins before → after | Opponents beaten before → after |",
-    "| --- | --- | ---: | ---: |",
+    "### Removing specific orders from A",
+    "",
+    "| Policy | Orders removed | Wins | Opponents beaten | Δ score | Δ mobility | Δ finances |",
+    "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
   ];
   for (const [name, { policy, ids }] of Object.entries(omissions)) {
-    if (!name.startsWith("probe-")) continue;
-    const games = extra(`probes/${name.slice(6)}`);
-    for (const g of games) {
-      const actions = required(required(g.find((r) => r.strategy === policy)).actions);
-      if (ids.some((id) => actions[id])) throw Error(`Unexpected order in ${name}`);
-    }
+    if (!name.startsWith("skip-")) continue;
+    const games = extra(`probes/${name}`);
+    checkOmission(name, games, policy, ids);
     const before = summary(a, policy);
     const after = summary(games, policy);
     lines.push(
-      `| ${policy} | ${ids.join(", ")} | ${before.wins} → ${after.wins} | ${fixed(before.share)}% → ${fixed(after.share)}% |`,
+      `| ${policy} | ${ids.join(", ")} | ${before.wins} → ${after.wins} | ${fixed(before.share)}% → ${fixed(after.share)}% | ${deltas(before, after)} |`,
     );
   }
   lines.push(
     "",
-    "Each cell shows wins and opponents beaten. Rows from B to D add rule changes in sequence with the revised scripts fixed. These increments depend on the order. The final two rows change one policy at a time under the new rules.",
+    "### Changing one script under the updated rules",
     "",
-    "| Configuration | Balanced | Transit | Services |",
+    "Each cell shows wins and the share of opponents beaten. C keeps all original scripts. The next three rows each update one script. D updates all three.",
+    "",
+    "| Configuration | Transit | Growth | Industry |",
     "| --- | ---: | ---: | ---: |",
   );
   function row(label: string, games: Game[]) {
-    const cells = (["balanced", "transit", "services"] as const).map((name) => {
+    const cells = focus.map((name) => {
       const value = summary(games, name);
       return `${value.wins} · ${fixed(value.share)}%`;
     });
     lines.push(`| ${label} | ${cells.join(" | ")} |`);
   }
-  row("B · original referee", b);
-  row("Add routing and vehicle traffic", extra("routes"));
-  row("Add municipal fare recovery", extra("fares"));
-  row("D · add current-year welfare", d);
-  row("C · new referee with original policies", c);
-  row("New referee with only Transit revised", extra("transit-only"));
-  row("New referee with only Services revised", extra("services-only"));
+  row("C · original scripts", c);
+  row("Transit only", extra("transit-alone"));
+  row("Growth only", extra("growth-alone"));
+  row("Industry only", extra("industry-alone"));
+  row("D · updated scripts", d);
+
+  lines.push("", transportChecks(arms, original, current, schedule, load));
   return lines.join("\n");
+}
+
+// Control rows retain their actual variant so a baseline accidentally
+// supplied as a no-transport experiment cannot produce a zero effect.
+function transportChecks(
+  [a, b, c, d]: Arms,
+  original: Game[],
+  current: Game[],
+  schedule: Schedule,
+  load: Load,
+) {
+  const lines = [
+    "### Removing all new transport orders",
+    "",
+    "Only Transit omits the transport orders. Its starter network stays in place. Each row compares the full plan with the omission under the same rules and scripts.",
+    "",
+    "| Arm | Wins | Mean score | Δ score | Δ mobility | Δ finances |",
+    "| --- | ---: | ---: | ---: | ---: | ---: |",
+  ];
+  function omission(label: string, baseline: Game[], controls: Game[]) {
+    const games = align(label, controls, schedule, { variant: "no-transport" });
+    checkOmission(label, games, "transit", transportOrders);
+    const before = summary(baseline, "transit");
+    const after = summary(games, "transit");
+    lines.push(
+      `| ${label} | ${before.wins} → ${after.wins} | ${fixed(before.score)} → ${fixed(after.score)} | ${deltas(before, after)} |`,
+    );
+    return { wins: after.wins - before.wins, score: after.score - before.score };
+  }
+  const eight = (game: Game) => game.length === 8;
+  const A = omission("A", a, original.filter(eight));
+  const B = omission("B", b, load("B-no-transport"));
+  const C = omission("C", c, load("C-no-transport"));
+  const D = omission("D", d, current.filter(eight));
+  lines.push(
+    "",
+    "The same attribution formula applies to the advantage of skipping transport. Negative contributions narrow that advantage.",
+    "",
+    "| Omission effect | A | B | C | D | Scripts | Rules | Interaction | Total change |",
+    "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    `| Wins | ${effects(A.wins, B.wins, C.wins, D.wins).join(" | ")} |`,
+    `| Mean score | ${effects(A.score, B.score, C.score, D.score).map(fixed).join(" | ")} |`,
+  );
+  return lines.join("\n");
+}
+
+// Older runs lack the operating sample. Comparing one measured side
+// against missing data would misrepresent every missing value as zero.
+function operations(a: Game[], d: Game[]) {
+  const rows = [...a, ...d].flat();
+  if (!rows.some((r) => r.metrics)) return;
+  for (const { metrics: m } of rows) {
+    if (
+      !m ||
+      Object.keys(emptyMetrics()).some((key) => {
+        const value = m[key as keyof typeof m];
+        return !Number.isSafeInteger(value) || value < 0;
+      }) ||
+      m.filled > m.factory ||
+      m.shipped > m.filled ||
+      m.served > m.homes ||
+      m.boardings > m.seats
+    )
+      throw Error("Incomplete or invalid operating sample");
+  }
+  type Metrics = ReturnType<typeof emptyMetrics>;
+  function row(label: string, strategy: Strategy, value: (m: Metrics) => number) {
+    const mean = (games: Game[]) =>
+      games
+        .flat()
+        .filter((r) => r.strategy === strategy)
+        .reduce((n, r) => n + value(required(r.metrics)), 0) /
+      (games.length * 20);
+    return `| ${strategy} | ${label} | ${fixed(mean(a))} | ${fixed(mean(d))} |`;
+  }
+  return [
+    "## Operating measurements at eight seats",
+    "",
+    "Means at years 5, 10, …, 100 across 64 matches per side. Transport counts only new bus and metro lines. Seats include both directions. Factories include starter sites. Homes count dwellings, including vacancies.",
+    "",
+    "| Mayor | Per sampled year | A | D |",
+    "| --- | --- | ---: | ---: |",
+    row("Bus and metro lines", "transit", (m) => m.lineYears),
+    row("Powered seats", "transit", (m) => m.seats),
+    row("Boardings", "transit", (m) => m.boardings),
+    row("Power units", "transit", (m) => m.power),
+    row("Staff", "transit", (m) => m.hires),
+    row("Operating credits", "transit", (m) => m.spent / CREDIT),
+    row("Available homes", "growth", (m) => m.homes),
+    row("Serviced homes", "growth", (m) => m.served),
+    row("Homes without full service", "growth", (m) => m.homes - m.served),
+    row("Factory capacity", "industry", (m) => m.factory),
+    row("Factory jobs filled", "industry", (m) => m.filled),
+    row("Freight units shipped", "industry", (m) => m.shipped),
+  ].join("\n");
 }
 
 export function attribution(
@@ -180,18 +313,20 @@ export function attribution(
   const reruns = schedule.filter(affected).length;
   const sections = [
     "# City Limits council attribution",
-    "| Arm | Referee | Transit and Services scripts |\n| --- | --- | --- |\n| A | 1.3.0 | Original |\n| B | 1.3.0 | Revised |\n| C | 1.4.0 | Original |\n| D | 1.4.0 | Revised |",
-    `Each arm uses the same seeds and seat orders. B and C rerun the ${reruns} matches containing Transit or Services. The remaining ${schedule.length - reruns} use A and D respectively. The two scripts change together. Script contributions for unchanged strategies such as Balanced measure their response to revised opponents.`,
+    "| Arm | Referee | Transit, Growth and Industry scripts |\n| --- | --- | --- |\n| A | `dccf74a` | Original |\n| B | `dccf74a` | Updated |\n| C | Updated | Original |\n| D | Updated | Updated |",
+    `Each arm uses the same seeds and seat orders. B and C rerun the ${reruns} matches containing Transit, Growth or Industry. The remaining ${schedule.length - reruns} use A and D respectively. The three scripts change together. Script contributions for unchanged strategies such as Balanced measure their response to revised opponents.`,
     "Each start counts equally. Shared firsts count as wins. Opponents beaten gives half credit for ties. Score margin subtracts the mean rival score in the same match. Reversed seats share seeds.",
     "The script contribution averages B − A and D − C. The rule contribution averages C − A and D − B. These two contributions sum to the total change D − A before rounding. The interaction (D − C) − (B − A) measures how the script effect changes under the new rules. Each contribution already includes half the interaction.",
     section("All field sizes", cells),
     section("Eight seats", fullField),
   ];
+  const measured = operations(fullField[0], fullField[3]);
+  if (measured) sections.push(measured);
   if (holdout) {
     const extra = fixtures(2, 4).filter((f) => f.lineup.length === 8);
     sections.push(section("Holdout at eight seats", matched(holdout, extra)));
   }
-  if (load) sections.push(controls(fullField, load));
+  if (load) sections.push(controls(fullField, a, d, load));
   return `${sections.join("\n\n")}\n`;
 }
 

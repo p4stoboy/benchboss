@@ -164,6 +164,57 @@ describe("Hiring and production", () => {
     }
   });
 
+  it("consolidates staffed output at one yard and trucks only the winning off-site loads", () => {
+    for (const reverse of [false, true]) {
+      const { world, a, b, home, add } = fixture();
+      for (const city of [a, b]) city.active = [{ id: "export_bid" }];
+      // No individual factory can beat the rival bid of four. Load both
+      // local units first, then the three from ward 3 in one vehicle.
+      for (const [ward, jobs] of [
+        [3, 2],
+        [3, 1],
+        [1, 4],
+        [0, 2],
+      ] as const) {
+        add(a, "factory", ward, jobs);
+        for (let i = 0; i < jobs; i++) home(a, ward, resident(world, 25));
+      }
+      const small = add(a, "freight_yard", 1, 3);
+      const winner = add(a, "freight_yard", 0, 5);
+      const equal = add(a, "freight_yard", 3, 5);
+      const rival = add(b, "freight_yard", 1, 4);
+      add(b, "factory", 0, 4);
+      for (let i = 0; i < 4; i++) home(b, 0, resident(world, 25));
+      if (reverse) a.assets.reverse();
+      demand(world);
+      work(world, routes(world));
+      expect(a.wins).toBe(1);
+      expect([small.used, winner.used, equal.used, rival.used]).toEqual([0, 5, 0, 0]);
+      expect(a.wards.map((w) => w.traffic)).toEqual([0, 0, 0, 1]);
+      expect(b.wards.every((w) => w.traffic === 0)).toBeTrue();
+      expect(a.factories).toBe(9);
+      expect(a.ledger.levies).toBe(9 * a.levy);
+    }
+  });
+
+  it("cannot pool yard slots, unstaffed posts or production across the city", () => {
+    const { world, a, home, add } = fixture();
+    a.active = [{ id: "export_bid" }];
+    const first = add(a, "freight_yard", 0, 8);
+    const second = add(a, "freight_yard", 0, 8);
+    add(a, "factory", 0, 5);
+    add(a, "factory", 1, 5);
+    add(a, "factory", 2, 5);
+    for (let i = 0; i < 5; i++) home(a, 2, resident(world, 25));
+    home(a, 0, resident(world, 25));
+    demand(world);
+    work(world, routes(world));
+    expect(a.factories).toBe(6);
+    expect(first.used).toBe(1);
+    expect(second.used).toBe(0);
+    expect(a.wards.every((w) => w.traffic === 0)).toBeTrue();
+  });
+
   it("leaves a disputed export award open and resolves a clear winner without double production", () => {
     for (const tied of [true, false]) {
       const { world, a, b, home, add } = fixture();

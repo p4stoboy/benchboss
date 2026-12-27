@@ -5,7 +5,7 @@ import { asset } from "../src/infrastructure";
 import { CREDIT, type Order, type Plan, type World, draw, required } from "../src/model";
 import { quote } from "../src/plans";
 import { createWorld, resolve } from "../src/resolve";
-import { book, copyRoutes, journey, routes } from "../src/transport";
+import { LOCAL_FARE, book, copyRoutes, journey, routes } from "../src/transport";
 const start = () => createWorld([mkSeatId(0), mkSeatId(1)], "accounts");
 function settle(w: World, left: Order[], right: Order[] = []) {
   const plans = w.cities.map((city, i): Plan => {
@@ -22,6 +22,32 @@ function settle(w: World, left: Order[], right: Order[] = []) {
   return resolve(w, plans).filter((r) => r.city === 0);
 }
 describe("Annual municipal accounts", () => {
+  it("waives both selected fares for the whole term at the cost of lost receipts", () => {
+    const world = start();
+    const city = required(world.cities[0]);
+    const lines = city.assets.filter((a) => a.kind === "bus");
+    const selected = lines.slice(0, 2);
+    const receipts = settle(
+      world,
+      selected.map((a) => ({ id: "fare_relief", asset: a.id })),
+    );
+    for (const { ledger } of receipts) {
+      expect(ledger.programs).toBe(0);
+      expect(ledger.held).toBe(0);
+    }
+    const paths = routes(world);
+    for (const a of selected) {
+      expect(a.used).toBeGreaterThan(0);
+      expect(required(journey(paths, 0, a.ward, 0, a.to)).fare).toBe(0);
+    }
+    const paid = required(lines[2]);
+    expect(required(journey(paths, 0, paid.ward, 0, paid.to)).fare).toBeGreaterThan(0);
+    const billed = lines.slice(2).reduce((n, a) => n + Math.min(a.used * LOCAL_FARE, a.spent), 0);
+    expect(billed).toBeGreaterThan(0);
+    expect(city.ledger.localFares).toBe(billed);
+    settle(world, []);
+    expect(required(journey(routes(world), 0, 0, 0, 1)).fare).toBeGreaterThan(0);
+  });
   it("recovers fares per public line up to spend, excluding relieved and private trips", () => {
     const run = (free: boolean, privateBus: boolean, spend: number) => {
       const world = start();

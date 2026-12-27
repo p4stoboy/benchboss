@@ -132,10 +132,9 @@ shares can change without consuming orders.
    emergency repair clear fractional damage. A closed facility has no
    operating bill until reopening. Immediate repairs reserve that bill.
 3. Hire local public crews, starter groups first. At standard pay, new
-   public homes, towers, freight yards, buses, substations, waterworks
-   and sewers each use half a credit and five staff per year. Metro uses
-   one credit and ten staff. Each park or cycleway uses 0.1 credit and one
-   worker. Solar uses 0.2 credit and two workers. These facilities lose
+   public homes, towers, freight yards, substations, waterworks and sewers
+   each use half a credit and five staff per year. Each park or
+   cycleway uses 0.1 credit and one worker. Solar uses 0.2 credit and two workers. These facilities lose
    condition when underfunded. Commission usable capacity limited by condition,
    funding and paid staff hours. Dispatch local backup, generation and grid
    trade. Prioritise water and sanitation, health and safety, occupied homes,
@@ -210,18 +209,34 @@ next year. A station costs three credits to build. Each station and active
 rail endpoint costs half a credit per year at standard pay. Both stations
 and the line must have capacity. A rail leg takes 15 minutes and costs
 100 cents. The commuter's home city receives that fare in annual revenue.
+A new municipal bus line can run up to five staff and half a credit a
+year at standard pay. A metro can use ten staff and one credit. Each
+starts with one staff member. Size the next year's crew to carry 125%
+of the previous year's combined boardings in one direction, rounding
+staff up to a whole person within those limits. Even an empty route
+keeps one staff member. Seats per direction, payroll and inputs scale
+with the scheduled crew. Maintenance stays at a quarter of full upkeep.
+The catalogue and asset capacity show full service. The opening quote
+uses the scheduled cost. Starter buses and private lines keep their full
+schedule. A returned bus uses the operator's last year of ridership.
+
 Local municipal bus and metro fares cost 100 cents per booked leg.
 Each operating city recovers up to its actual spending on that line
-as recurring revenue (`ledger.localFares`, annual cents). Fare relief
-waives fares on its line. Private operators retain their own fares.
+as recurring revenue (`ledger.localFares`, annual cents). Each fare
+relief order waives the fare on one public line for the term. The
+city gives up the receipts and still pays operating costs. Several
+lines may receive relief. Private operators retain their own fares.
 Projections generate no receipts or traffic.
 A care pact names `clinic` or `school`, uses its own shuttle and
 can import 40 places per direction at a quarter credit per ten started.
 Unmatched bids release cash after settlement. Grid trade costs one credit per
 40 power, up to three whole blocks. Export bids compete for one award per
 two cities rounded down. Throughput depends on actual factory hires and
-reachable freight. The best factory and yard pair ships up to the smaller
-of hires and available freight slots. The external buyer pays five credits
+reachable freight. Each yard can ship up to its slots from all factories
+in the same or adjacent wards. Bid through the single yard with the
+largest possible shipment, breaking ties by yard ID. Fill it on site
+first, then by adjacent factory ID. Each origin ward adds one traffic
+unit for each started group of ten units shipped off site. The external buyer pays five credits
 per 160 units shipped, prorated down to cents. Ties that cannot fit leave
 the contested awards unused.
 

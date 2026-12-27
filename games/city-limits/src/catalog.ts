@@ -141,7 +141,7 @@ export const CATALOG: Record<string, Definition> = {
   welfare: instruction("policy", "health", "city", 2, { annual: true }),
   rent_aid: instruction("policy", "housing", "ward", 2, { annual: true, capacity: 60 }),
   overtime: instruction("policy", "health", "asset", 2, { annual: true, capacity: 60 }),
-  fare_relief: instruction("policy", "transport", "asset", 2, { annual: true }),
+  fare_relief: instruction("policy", "transport", "asset", 0, { annual: true }),
   job_fair: instruction("policy", "education", "ward", 2, { annual: true, capacity: 20 }),
   industry_subsidy: instruction("policy", "economy", "ward", 1, { annual: true }),
   welcome: instruction("policy", "housing", "ward", 1, { annual: true }),

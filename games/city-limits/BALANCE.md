@@ -1,163 +1,185 @@
 # City Limits balance study
 
-**Balanced beat Transit in 207 of their 208 shared starts under 1.3.0.
-With 1.4.0 and the revised scripts, Transit won their head-to-head
-comparison 124 times.** Services went from beating Balanced in 8 of 188
-shared games to 82. Balanced's script stayed fixed.
+[Paired results](COMPARISON.md) · [Script and rule effects](ATTRIBUTION.md) ·
+[Council](COUNCIL.md) · [Silent mayors](RESULTS.md) · [Rules](RULES.md)
 
-[Four-way attribution and controls](ATTRIBUTION.md) ·
-[Paired council results](COMPARISON.md) · [Silent mayors](RESULTS.md) ·
-[Council policies and incidents](COUNCIL.md) · [Rules](RULES.md)
+**Growth and Industry recovered mainly through better scripts.** Transit
+became the clear leader. Skipping new transport still delivered four
+more wins in the 64 main eight-seat council games, down from 19.
+It no longer improved the mean score, and on the extra seeds it cost
+one win. Duels still favoured skipping construction by 0.23 points.
 
-## Why the previous revision hurt both specialists
+## Why Growth and Industry fell behind
 
-Version 1.3.0 changed the Growth policy and the referee. Transit and Services kept
-their previous scripts. Their **absolute scores rose** from 74.23 to
-75.29 and 74.95 to 75.34 respectively, but they beat fewer opponents.
-We used the 1.2.0 and 1.3.0 council runs from the study at `7dd173d`.
-Each row measures the mean share of opponents beaten across 320 starts.
+The previous study compared `7dd173d` with `dccf74a`. Growth and
+Industry kept their scripts while Transit and Services changed theirs.
+Both losing policies did slightly better in games without those two
+rivals. In games with at least one of them, their results collapsed.
 
-| Mayor | 1.2 | Growth script only | Rules only | 1.3 | Growth effect (pp) | Rules effect (pp) |
+| Council field | Growth wins | Industry wins |
+| --- | ---: | ---: |
+| Transit or Services present | 43 → 5 of 238 | 21 → 1 of 242 |
+| Neither present | 16 → 18 of 82 | 9 → 10 of 78 |
+| All starts | 59 → 23 of 320 | 30 → 11 of 320 |
+
+Averaging the effects across both orders of changing scripts and rules
+assigned −36.5 Growth wins to rival scripts and +0.5 to the referee.
+For Industry the same calculation assigned −19 to scripts and zero
+to the referee.
+
+- **Growth** lost an average of 742 residents per century in net direct
+  migration to rivals, up from 333. It ordered 349 blocks of public
+  housing and 1,026 infill projects over 320 starts, but only 17
+  waterworks and 15 sewer expansions. Dropping just those housing orders
+  at eight seats improved its mean score by 0.83 and its share of
+  opponents beaten from 18.75% to 57.37%. Dropping welcome programmes
+  alone left it winless.
+- **Industry** built seven factories per game, filling all 24 sites at
+  eight seats without a single new school or clinic. It beat Transit in
+  197 of 202 shared starts before the last changes and six after them.
+  The education deficit alone cost 1.33 weighted points against Transit,
+  more than the 1.02-point overall gap. Removing all new factories
+  made Industry worse by 2.09 points in eight-player games. Production
+  mattered, but much of the new capacity sat idle.
+- **Transit** already had four starter buses covering the four adjacent
+  ward pairs. Adding extra buses and two high-capacity diagonal metros
+  hired scarce staff and drew electricity ahead of employers. Even an idle
+  new metro requested ten staff and power for 640 directional seats.
+  A fare waiver also cost two credits per year on top of lost receipts.
+
+### Which orders hurt Transit?
+
+On the 64 eight-seat starts at `dccf74a`, Transit won 23 times. Removing
+only the additional buses raised this to 31. Removing only metros also yielded 31.
+Removing cycleways, fare waivers or rail plans separately yielded 22, 19
+and 22. Removing all six transport orders together yielded 42. These
+effects interact. The full network earned 0.09 weighted points through
+mobility but cost 0.34 through recurring cost coverage. In the 56 starts
+where Transit built no station, skipping transport still added 0.22 points.
+
+The omission control leaves starter service intact. It removes orders
+after selection, leaves the slots unused that turn and lets every player
+adapt afterwards. The comparison includes changes in construction, taxes,
+migration and opponents' behaviour over the century.
+
+## Changes tested
+
+The manifest remains unchanged. This experiment uses `dccf74a` as the
+baseline. All 14 scoring weights, starting resources, migration rules and
+the 100-year horizon are fixed. The referee applies the same rules to
+every city and has no access to policy names.
+
+| Area | Script | Referee |
+| --- | --- | --- |
+| Transit | Add a parallel bus only when prior starter boardings reach 80% of one direction's capacity. Keep cycleways, diagonal metro and partner-dependent rail. | Expand or shrink public bus and metro schedules with actual demand while retaining full maintenance. Honour each selected fare waiver and charge only the lost receipts. |
+| Growth | Open with jobs and schooling. Put grid, sewers and water in the same high-rent ward before expanding there. Keep the opening bond, low tax and targeted recruitment. | Existing utility, housing and migration rules still apply. |
+| Industry | Build a factory and a yard near production, keep bidding for exports, add education and training, and require occupied office capacity before expanding it. | A single yard can fill its contract from multiple nearby factories. On-site freight goes first. Only shipped off-site units add traffic. No second sale or payroll. |
+
+We dropped an early pilot in which Industry won 24 of 32 eight-seat
+games. The selected policies still favour Transit. All mayors have the
+same orders available. No script-specific bonus enters the referee.
+
+## Separating script changes from rule changes
+
+Wins in 608 council matches, with 320 starts per script. A and C use
+the original scripts. A and B use the original referee. We run both
+orders of applying the changes and take the average contribution of
+each. This splits their interaction equally. The effects add to D − A.
+
+| Mayor | A · Before | B · Scripts only | C · Rules only | D · Both | Script effect | Rule effect |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Balanced | 83.60% | 82.83% | 92.50% | 88.16% | −2.55 | +7.11 |
-| Transit | 35.81% | 28.55% | 20.76% | 7.72% | −10.15 | −17.94 |
-| Services | 77.00% | 73.34% | 43.82% | 30.73% | −8.38 | −37.89 |
+| Transit | 167 | 187 | 234 | 229 | +7.5 | +54.5 |
+| Growth | 23 | 65 | 20 | 58 | +40 | −5 |
+| Industry | 11 | 101 | 10 | 94 | +87 | −4 |
+| Balanced | 147 | 65 | 102 | 56 | −64 | −27 |
+| Services | 106 | 77 | 97 | 61 | −32.5 | −12.5 |
+| Austerity | 60 | 46 | 65 | 48 | −15.5 | +3.5 |
+| Green | 72 | 44 | 63 | 42 | −24.5 | −5.5 |
+| Caretaker | 22 | 23 | 17 | 20 | +2 | −4 |
 
-Splitting the interaction equally, the rules accounted for **64% of
-Transit's decline and 82% of Services'**. Growth's stronger policy
-accounted for the rest. The same rule changes helped Balanced. Restoring
-only the old pay cutoff in eight-seat games under 1.3.0 raised Transit's share from
-11.6% to 43.5%. Restoring free operation for parks, cycleways and solar
-raised Services from 22.8% to 44.6%. Those changes affected migration,
-demand and competitors too. We retained the gradual pay scale and operating
-costs.
+The script effect includes stronger opponents. All three updated
+policies changed together. The [single-policy controls](ATTRIBUTION.md)
+also isolate each one under the new rules. The scripts added 24.13
+percentage points to Growth's share of opponents beaten and 39.27 to
+Industry's. The rules contributed −1.08 and +0.03 points respectively.
+For Transit the split was +1.20 and +8.57. The rules explain about 88%
+of Transit's win gain.
 
-### What the scripts did
+### What changed on the ground
 
-In 64 eight-seat games, Transit trailed Balanced by 1.40 points and
-Services by 1.24. Education and environment together accounted for 1.10
-points against Transit and 1.18 against Services. Balanced's other
-advantages were partly offset by worse housing and safety.
-For the following comparisons we removed a group of orders from one mayor,
-without substituting other orders that turn, then let everyone react to
-the changed world for the rest of the century.
+The [operating measurements](ATTRIBUTION.md#operating-measurements-at-eight-seats)
+sample all 64 eight-seat council games at five-year intervals.
 
-- **Balanced** ordered schools in all 320 starts. In eight-seat fields it
-  combined care, jobs, utility connections and retrofits. Removing clinic,
-  school, childcare and elder-care construction together cut its wins
-  from 36 to 1. Removing retrofits alone left 26. The advantage came
-  primarily from sustained coverage.
-- **Transit** bought 1,275 stations across 320 starts. Only 38 starts saw
-  a rail agreement. It never built a school and spent heavily on flats.
-  Removing rail orders alone left it winless at eight seats. It also
-  trailed Balanced on mobility despite operating more routes. Its fare
-  relief was conditional on intercity commuters, so a busy local bus
-  could receive no relief.
-- **Services** spent its opening budget on research, a care offer,
-  welfare, a clinic and childcare before it could afford a school. It
-  built no schools in 226 of 320 starts. Removing just the new childcare
-  orders lifted school coverage from 86.4% to 98.0% and wins from 0 to
-  40 at eight seats. Removing welfare alone earned three wins. These
-  experiments change later construction, staffing and migration. They
-  do not establish that childcare is generally harmful.
+- Transit ran 167 powered seats per sampled year on new bus and metro
+  lines, down from 1,248. Boardings fell from 65 to 38. That lifted
+  utilisation from 5.2% to 23.0% while operating cost fell from 2.39 to
+  0.69 credits. Citywide mobility fell from 75.1% to 74.0%. The
+  sample measures total bookings, so it cannot distinguish diverted
+  passengers from residents who stopped travelling.
+- Growth provided 1,184 serviced homes instead of 1,159 while building
+  less. The average number of homes missing at least one service fell
+  from 141 to six. This counts vacancies alongside occupied homes.
+- Industry filled 410 factory posts out of 520, up from 387 out of
+  1,256. Shipments rose from 82 to 159 units per sampled year. Its
+  education coverage rose from 83.2% to 94.7%.
 
-## What changed in 1.4.0
+### Is it still better to skip transport?
 
-**Scripts.** Transit now waits for a station in its partner city before
-building a single station. It checks real local ridership and recurring
-surplus for fare relief, keeps its cycleways and metro links, limits new
-flats and adds schools, clinics, elder care and retrofits. Services
-prioritises school capacity and funds welfare when the previous recurring
-margin can cover it. It retains childcare, targets care and education at
-the least covered wards and researches Medicine and Coordination. Both leave
-four credits in reserve for discretionary works. The other six scripts
-are unchanged. We rejected an earlier variant that also gave Services a
-full retrofit programme and won 47 of 64 eight-seat games.
+These four comparisons use identical eight-player starts. A positive
+score change means the policy gained by omitting the network orders.
 
-**Referee.** Residents could take a free 40-minute transfer past a direct
-10-minute metro and lose mobility credit. Route selection now prefers
-trips that meet the existing reliability test, with slower routes still
-available. Traffic counts vehicle loads. Municipal bus and metro receipts
-offset the cost of operating the line that carried the passenger. Welfare
-uses this year's household needs, including rent, fares and dependants.
-The same rules apply to everyone. All 14 weights, migration rules and
-the 100-year horizon are unchanged.
+| Field | Wins with → without | Mean score with → without | Gain from omission |
+| --- | ---: | ---: | ---: |
+| A · Before | 23 → 42 | 76.497 → 76.747 | +0.249 |
+| B · Scripts only | 31 → 34 | 76.356 → 76.458 | +0.102 |
+| C · Rules only | 35 → 42 | 76.683 → 76.747 | +0.064 |
+| D · Both | 30 → 34 | 76.479 → 76.458 | −0.021 |
 
-## Script and referee effects
+The original 19-win advantage fell to four. Changes in the three
+scripts accounted for 9.5 of the reduction and the referee for 5.5.
+In score terms the referee explained about 57% of the correction.
+Differences use unrounded scores.
 
-We replayed 608 council games with the same seeds and seat orders. Each
-policy made 320 starts. B and D use the two revised scripts together. C and D
-use the new referee. Counts below are first places.
+**This is a close trade-off.** In D, omitting the network turned
+18 losses into wins but also turned 14 wins into losses. The full policy
+beat 88.39% of opponents against 87.28% without transport. At the seed
+level, averaging the two seat orders, omission helped in 17 of 32 seeds.
+The standard error of the paired mean across those seeds was 0.088
+points, larger than the estimated 0.021-point benefit of building.
 
-| Mayor | A · 1.3 | B · Scripts only | C · Rules only | D · Both | Script effect | Rule effect |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Transit | 2 | 143 | 1 | 167 | +153.5 | +11.5 |
-| Balanced | 218 | 130 | 245 | 147 | −93 | +22 |
-| Services | 33 | 120 | 57 | 106 | +68 | +5 |
-| Green | 126 | 79 | 110 | 72 | −42.5 | −11.5 |
-| Austerity | 119 | 93 | 89 | 60 | −27.5 | −31.5 |
-| Growth | 59 | 18 | 55 | 23 | −36.5 | +0.5 |
-| Caretaker | 21 | 16 | 23 | 22 | −3 | +4 |
-| Industry | 30 | 9 | 28 | 11 | −19 | 0 |
+In duels, omission still helped. It earned 53 wins instead of 52 in
+56 starts, with a mean score advantage of 0.23, down from 1.28.
+Duel finances alone gained 0.26 points by skipping the network.
+The eight duels in which Transit built a station had a larger mean
+omission gain (+0.67) than the other 48 (+0.15). Those groups had
+different opponents, so that comparison cannot isolate rail costs.
 
-The [attribution report](ATTRIBUTION.md) averages both orders of applying
-the script and rule changes. That convention assigns **93% of each
-specialist's win gain** to the scripts. Measured by opponents beaten,
-the script shares were **97% for Transit and 82% for Services**. The
-interaction matters. With the old scripts the new rules added 24 Services
-wins. With the revised scripts they cost it 14. Balanced still benefited
-from the referee changes, but faced much stronger opponents.
+On 32 extra eight-seat council starts, skipping the network used to
+raise wins from 11 to 19 and mean score from 76.37 to 76.77. It now
+changes wins from 17 to 16, with mean scores of 76.62 and
+76.63 respectively. With silent mayors in the main eight-seat schedule,
+skipping the network cut wins from 32 to 19. Council decisions and seed
+choice both matter.
 
-Both specialists built schools in every start. Transit's station orders
-fell from 1,275 to 38 while the number of starts with rail agreements
-stayed at 38. Its school coverage rose from 86.6% to 98.2% and mobility
-from 72.5% to 73.8%. Services' school coverage rose from 87.5% to 99.0%
-and its years short of funds fell from 1,281 to 9.
+## Results across the full schedules
 
-## Where the lead shifted
-
-Keeping the new rules and revising just one policy at a time in the
-64 eight-player games gave Transit 26 wins on its own and Services 23
-on its own. With both revised, Transit won 23 games, Balanced 22,
-Services 10, Green 5, Austerity 3 and Industry 1. Adding the Transit
-change cost the revised Services policy 13 wins. Adding the Services
-change cost the revised Transit policy three wins.
-
-**Transport remains expensive.** On the revised Transit script, omitting
-new cycleways, buses, metro, stations, rail pacts and fare relief raised
-eight-seat wins from 23 to 42 and mean score from 76.50 to 76.75.
-Keeping those orders raised mobility from 73.99 to 75.11, worth 0.09
-points, but reduced finances from 97.11 to 93.29, costing 0.34 points.
-Neither version missed upkeep. Finances reward recurring coverage with a
-10% margin, so solvent cities can still lose points. In duels the same
-omission raised wins from 46 to 51 of 56 and mean score by 1.28. Later
-plans, population and the other cities also changed. The experiment
-measures the whole policy, including the opportunity cost of its purchases.
-It leaves starter infrastructure in place.
-
-The extra 32 eight-seat starts on 16 seeds gave Balanced 24 wins under
-1.3.0. With both changes, Transit and Services each won 11, Balanced 6,
-Austerity 3 and Caretaker 1. These seeds are separate from the main
-schedule and were also used as a check in the previous study.
-
-| Baseline result | Silent 1.3 | Silent 1.4 | Council 1.3 | Council 1.4 |
+| Baseline result | Silent before | Silent after | Council before | Council after |
 | --- | ---: | ---: | ---: | ---: |
-| Transit wins | 2 | 151 | 2 | 167 |
-| Balanced wins | 244 | 147 | 218 | 147 |
-| Services wins | 39 | 106 | 33 | 106 |
-| Wins by the two leaders in each run | 371 | 298 | 344 | 314 |
-| Winner changed after reversing seats, out of 304 | 95 | 148 | 119 | 144 |
-| City-years short of operating funds | 535 | 0 | 1,289 | 9 |
-| Cities ending below 500 people | 8 | 21 | 10 | 16 |
-| Cities ending above 2,500 people | 2,028 | 1,724 | 2,032 | 1,750 |
-| Mean final jobs | 1,124 | 1,060 | 1,122 | 1,066 |
+| Transit wins | 151 | 228 | 167 | 229 |
+| Growth wins | 18 | 56 | 23 | 58 |
+| Industry wins | 9 | 78 | 11 | 94 |
+| Wins by the two leaders in each run | 298 | 306 | 314 | 323 |
+| Winner changed on seat reversal, out of 304 | 148 | 134 | 144 | 113 |
+| City-years short of operating funds | 0 | 0 | 9 | 32 |
+| Cities ending below 500 people | 21 | 17 | 16 | 17 |
+| Cities ending above 2,500 people | 1,724 | 1,805 | 1,750 | 1,831 |
+| Mean final jobs | 1,060 | 1,095 | 1,066 | 1,088 |
 
-**Remaining risks.** The top two policies took 314 of 608 council games,
-down from 344. Transit alone won 167 of its 320 starts. Growth and Industry lost
-36 and 19 council wins, respectively. Growth went from seven eight-seat
-wins to zero. Fewer cities grew past the starting population. Reversing
-seats changed the winner in 144 of 304 council pairs, so small differences
-between policies need more seeds. These results describe scripted play.
+**Remaining imbalance.** Transit took 229 of its 320 starts. The top
+two scripts won a larger share of the council games, 53.1% versus 51.6%.
+Balanced and Services lost 91 and 45 wins. Balanced recorded 20
+shortfall years, Services 12. These results measure deterministic
+scripts. Human and model play remain untested.
 
 ## Experiment design
 
@@ -168,7 +190,7 @@ Green prioritises clean power, retrofits and parks. Services funds welfare
 and facilities. Transit prioritises network links and schools. Balanced
 mixes works and partnerships. They all use automatic department shares and only propose
 orders that pass the opening quote. The silent scripts exercised 43 distinct
-order IDs and the council run exercised 44 of the 60 available in 1.4.0.
+order IDs and the council run exercised 44 of the 60 available.
 No model agents or live API calls were used.
 
 - Baseline uses four complete two-player round robins and four circular
@@ -197,21 +219,24 @@ No model agents or live API calls were used.
 Run `bash games/city-limits/sim/study.sh` from the repository root with
 Bun, workspace dependencies and Git history available. The [runner](sim/study.sh)
 uses eight workers by default. Set `WORKERS` to a value from 1 to 32.
-It checks the archived 1.3.0 reports from `7dd173d`, rebuilds both
-1.4.0 reports and checks the paired and attribution tables with `diff`.
-Temporary referee copies and raw results go under `dist/`.
+It compares both original reports with the archived files at `dccf74a`
+and checks the current reports, paired results and attribution with
+`diff`. Temporary copies and raw results go under `dist/`.
 
-[Comparison](sim/compare.ts) pairs the scenario, seed, ordered lineup
-and seat. [Attribution](sim/attribution.ts) requires the exact council
-schedule. B and C each rerun 424 starts containing Transit or Services.
-The other 184 results come from A and D respectively because neither
-script participates. Five order omissions, two single-script experiments
-and two intermediate referee variants each rerun 64 eight-seat games.
-The extra seed check repeats all four combinations on blocks 4 and 5
-after the main schedule's blocks 0 through 3.
+[Comparison](sim/compare.ts) requires the same scenario, seed, ordered
+lineup and seat. [Attribution](sim/attribution.ts) pairs 608 council
+matches across all four combinations. B and C rerun the 510 starts
+containing Transit, Growth or Industry. The other 98 use A and D
+respectively, since all participants keep their original scripts.
+The study adds ten order omissions, three single-script controls and
+the two missing no-transport comparisons for B and C, each covering
+64 games. Eight-seat council baselines sample operations at the end
+of every five-year term. All four combinations also play 32 extra
+starts from blocks 4 and 5, separate from the main blocks 0 through 3.
 
-For the historical 1.2.0 to 1.3.0 decomposition, use the study script
-at `7dd173d`. Its B and C contain the 320 Growth games. Reuse A and D
-for the other 288, then average each strategy's fraction of opponents
-beaten across its starts. Split effects using the same formulas as in
-the current attribution report.
+For the additional no-transport check, take the eight-seat games from
+`fixtures(2, 4)` and call
+`simulate({ ...fixture, variant: "no-transport" }, true, policy)`
+in each of the two runners. Use `"revised"` with the archived referee
+and `"adaptive"` with the current one. The earlier loss decomposition
+uses the results in `dccf74a:games/city-limits/ATTRIBUTION.md`.

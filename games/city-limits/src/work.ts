@@ -252,31 +252,48 @@ function settleEmployers(city: City, jobs: Workplace[]) {
   }
 }
 
+interface FreightBid {
+  city: City;
+  yard: Asset;
+  units: number;
+  loads: number[];
+}
+
+function freightBid(city: City): FreightBid | undefined {
+  const factories = city.assets.filter((a) => a.kind === "factory" && a.filled > 0);
+  const yards = city.assets.filter((a) => a.kind === "freight_yard" && a.slots > 0).sort(byId);
+  let best: FreightBid | undefined;
+  for (const yard of yards) {
+    // Each yard is an alternative for the same contract. Fill on site before
+    // trucking output from a neighbouring ward, in stable factory order.
+    const sources = factories
+      .filter((a) => Math.abs(a.ward - yard.ward) !== 2)
+      .sort((a, b) => Number(a.ward !== yard.ward) - Number(b.ward !== yard.ward) || byId(a, b));
+    const loads = city.wards.map(() => 0);
+    let units = 0;
+    for (const source of sources) {
+      const shipped = Math.min(source.filled, yard.slots - units);
+      units += shipped;
+      if (source.ward !== yard.ward) loads[source.ward] = required(loads[source.ward]) + shipped;
+      if (units === yard.slots) break;
+    }
+    if (units > (best?.units ?? 0)) best = { city, yard, units, loads };
+  }
+  return best;
+}
+
 function exportMarket(world: World) {
-  const bids: { city: City; origin: number; units: number; yard: Asset }[] = [];
+  const bids: FreightBid[] = [];
   for (const city of world.cities) {
     city.wins = 0;
     if (!city.active.some((o) => o.id === "export_bid")) continue;
-    const factories = city.assets.filter((a) => a.kind === "factory" && a.filled > 0).sort(byId);
-    const yards = city.assets.filter((a) => a.kind === "freight_yard" && a.slots > 0).sort(byId);
-    let origin = -1;
-    let units = 0;
-    let yard: Asset | undefined;
-    for (const f of factories)
-      for (const y of yards) {
-        if (Math.abs(f.ward - y.ward) === 2) continue;
-        const offered = Math.min(f.filled, y.slots);
-        if (offered <= units) continue;
-        units = offered;
-        origin = f.ward;
-        yard = y;
-      }
-    if (yard) bids.push({ city, origin, units, yard });
+    const bid = freightBid(city);
+    if (bid) bids.push(bid);
   }
   bids.sort((a, b) => b.units - a.units);
   const cap = Math.floor(world.cities.length / 2);
   const cutoff = bids[cap]?.units ?? 0;
-  for (const { city, origin, units, yard } of bids) {
+  for (const { city, loads, units, yard } of bids) {
     if (units <= cutoff) break;
     city.wins = 1;
     // A single external contract ships existing output. The buyer pays
@@ -285,7 +302,8 @@ function exportMarket(world: World) {
     city.ledger.awards += Math.floor(
       (units * 5 * CREDIT) / required(CATALOG.freight_yard).capacity,
     );
-    if (origin !== yard.ward) required(city.wards[origin]).traffic += Math.ceil(units / 10);
+    for (const [origin, shipped] of loads.entries())
+      required(city.wards[origin]).traffic += Math.ceil(shipped / 10);
   }
 }
 

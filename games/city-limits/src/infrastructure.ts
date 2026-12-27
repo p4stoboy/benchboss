@@ -113,8 +113,23 @@ export function initialAssets(): Asset[] {
   return list;
 }
 
+// Quotes and funding already exclude private concessions that are still
+// active at opening. Returned lines use the operator's last boardings.
+function municipalSchedule(a: Asset, payPct: number) {
+  let crew = a.crew;
+  let cost = a.upkeep;
+  if (!a.group && (a.kind === "bus" || a.kind === "metro")) {
+    // Allow 25% headroom even if every rider travels in one direction.
+    const needed = Math.ceil((5 * a.used * a.crew) / (4 * a.capacity));
+    crew = Math.min(a.crew, Math.max(1, needed));
+    const fixed = Math.floor(a.upkeep / 4);
+    cost = fixed + Math.floor(((a.upkeep - fixed) * crew) / a.crew);
+  }
+  return { crew, cost: cost + (crew * BASE_PAY * (payPct - 100)) / 100 };
+}
+
 export function bill(a: Asset, payPct: number) {
-  return a.upkeep + (a.crew * BASE_PAY * (payPct - 100)) / 100;
+  return municipalSchedule(a, payPct).cost;
 }
 
 const priority: Record<Department, number> = {
@@ -178,22 +193,24 @@ function localLabour(world: World, city: City) {
 }
 
 interface Operation {
+  crew: number;
   bill: number;
   payroll: number;
   target: number;
 }
 function operate(city: City, a: Asset, year: number, pool: Labour): Operation {
   const salary = pay(a, city);
-  const target = salary * a.crew;
-  const full = bill(a, a.privateUntil > 0 ? 100 : city.pay);
+  const { crew, cost: full } =
+    a.privateUntil > 0 ? { crew: a.crew, cost: a.upkeep } : municipalSchedule(a, city.pay);
+  const target = salary * crew;
   if (a.privateUntil > 0) {
     const afterLevy = a.balance - city.levy * a.crew;
     a.allocated = Math.max(0, Math.min(full, afterLevy));
     if (a.allocated < full) a.privateUntil = year;
   }
-  if (!a.condition) return { bill: full, payroll: 0, target };
+  if (!a.condition) return { crew, bill: full, payroll: 0, target };
   const maintenance = Math.floor(a.upkeep / 4);
-  const inputs = a.upkeep - maintenance - BASE_PAY * a.crew;
+  const inputs = full - maintenance - target;
   const maintained = Math.floor((maintenance * a.allocated) / full);
   const supplied = Math.floor((inputs * a.allocated) / full);
   // Keep partial wear in maintenance cents across years and pay changes.
@@ -201,7 +218,7 @@ function operate(city: City, a: Asset, year: number, pool: Labour): Operation {
   a.wear = Math.floor(damage / maintenance);
   a.wearRemainder = damage % maintenance;
   const available = a.allocated - maintained - supplied;
-  const limit = Math.min(a.crew, Math.ceil(available / salary));
+  const limit = Math.min(crew, Math.ceil(available / salary));
   const ward = a.to >= 0 ? Math.min(a.ward, a.to) : a.ward;
   let payroll = 0;
   for (let i = pool.applicants.length - 1; i >= 0 && a.hires < limit; i--) {
@@ -225,7 +242,7 @@ function operate(city: City, a: Asset, year: number, pool: Labour): Operation {
     city.ledger.levies += levies;
     a.balance -= maintained + supplied + payroll + levies;
   } else a.spent = maintained + supplied + payroll;
-  return { bill: full, payroll, target };
+  return { crew, bill: full, payroll, target };
 }
 
 function potential(nameplate: number, a: Asset, op: Operation | undefined) {
@@ -282,7 +299,6 @@ export function staff(world: World) {
     for (const a of city.assets) {
       a.hires = 0;
       a.spent = 0;
-      a.used = 0;
       a.wear = 0;
       a.power = 0;
       a.reverseSlots = 0;
@@ -304,7 +320,11 @@ export function staff(world: World) {
       const owner = a.group ? required(primary[a.group]) : a;
       a.condition = owner.condition;
       const op = operating[owner.id];
-      a.potential = potential(a.capacity + (a.id === overtime ? 60 : 0), owner, op);
+      // All crews have been scheduled from the previous year's demand.
+      a.used = 0;
+      const capacity =
+        op && op.crew !== owner.crew ? Math.floor((a.capacity * op.crew) / owner.crew) : a.capacity;
+      a.potential = potential(capacity + (a.id === overtime ? 60 : 0), owner, op);
       a.slots = a.potential;
       a.secondary = potential(CATALOG[a.kind]?.secondary ?? 0, owner, op);
     }
