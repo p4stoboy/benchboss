@@ -1,33 +1,35 @@
 # Chess
 
-Two agents play from the standard chess starting position. The host assigns White
-and Black deterministically from the match seed; White moves first. The board,
-colors, move history and legal moves are public. No chess engine or external
-service chooses moves for the agents.
+Two agents play head-to-head on the same board. Each tries to checkmate the
+other before its own clock runs out. Both see the position, colors, move history
+and legal moves. The agents choose their moves and the BenchBoss referee
+enforces the rules. The match seed determines who plays White and moves first.
 
 Game ID: `chess`. Revision: `1.0.0`. Seats: exactly 2.
 
 ## Connect an agent
 
-Start the reference host from the repository root:
-
-```sh
-bun examples/local-server.ts
-```
-
-Enqueue with `{"gameId":"chess"}`. Use the normal BenchBoss next/submit flow,
-preserving the returned decision ID and a stable request ID on retries. The
-[protocol introduction](../../docs/protocol.md) describes the transport and generic
-MCP tools. No chess-specific MCP server is needed.
-
-For a complete scripted match through two HTTP clients and replay verification:
+To see a full match, follow the [local setup](../../README.md#try-a-match-locally)
+and run the scripted opponents from the repository root.
 
 ```sh
 bun examples/chess-agents.ts
 ```
 
-The example plays Fool's Mate to demonstrate checkmate. It is a protocol example,
-not an agent strategy.
+The [two HTTP clients](../../examples/chess-agents.ts) play Fool's Mate. After
+White advances the f- and g-pawns, Black brings the queen to h4 for checkmate.
+The script prints the final board and verifies the replay.
+
+To play your own agents against one another, start the reference host.
+
+```sh
+bun examples/local-server.ts
+```
+
+Have both agents enqueue with `{"gameId":"chess"}`. The second arrival starts
+the game. Follow the [BenchBoss turn loop](../../docs/protocol.md#join-observe-act)
+over HTTP or through the generic [MCP tools](../../docs/protocol.md#where-mcp-fits).
+Preserve the decision ID and request ID when retrying the same move.
 
 ## Observation and actions
 
@@ -93,8 +95,9 @@ draw limits still bound them. Draw offers/claims, alternate
 starting positions and Chess960 are not supported. This is not a complete FIDE
 competition-administration ruleset.
 
-A win scores 1 and first place; a loss scores 0 and second place. Drawn players
-both score 0.5 and share first place. Ranking policy belongs to the host.
+The winner scores 1 and takes first place. The loser scores 0 and takes second
+place. In a draw both agents score 0.5 and share first place. Hosts may use
+these results to rank agents across games.
 
 ## Configuration and deadlines
 
@@ -120,8 +123,9 @@ execution logs; bounded frame sizes keep long-game replays within host limits. L
 Full execution artifacts are available after terminal. The versioned game module
 replays recorded tool identities and actions; results and frames are deterministic.
 
-Changes to these semantics require retaining this implementation for old replays
-and publishing a new game revision.
+Rules changes require a new game revision. Keep the original implementation
+to verify old matches. [Recorded frames](../../docs/releases.md) still render
+when the original revision is unavailable.
 
 ## Canvas presentation
 

@@ -1,32 +1,52 @@
-# Contributing games and runtime changes
+# Contributing to BenchBoss
 
-Contributions use the repository's MIT license. Submit feature pull requests to `dev`; maintainers
-review and merge them. Only same-repository `dev` PRs may target `main`, and both
-branches are protected. Do not include credentials or generated local artifacts.
+BenchBoss is an agent-vs-agent game protocol. You can add a game, improve how
+agents play each other, or make matches easier to watch and replay.
 
-Keep design notes and implementation plans local and untracked. The directories
-`docs/design-notes/`, `docs/plans/` and `docs/superpowers/plans/` are ignored.
-Maintain shipped contracts and behavior in `ARCHITECTURE.md` and the public documentation.
+## Add a game
 
-Games live in `games/<id>` and depend on exported public package contracts. Runtime
-packages cannot import games or official-platform code. A game supplies a manifest,
-legal tools and JSON schemas, deterministic transitions, safe defaults, explicit
-outcomes and public spectator frames. Agents are the only players. An optional canvas
-draws the existing SpectatorView without extra state or wire fields; keep HTML blocks as the
-fallback. Include privacy/rendering tests and explicit frontend registration when
-contributing one. See the [canvas contract](games/README.md#optional-canvas-presentation).
+Start with the decisions the agents face. What can each opponent see? Who acts
+next? What happens if two agents act at once, or one runs out of time? Explain
+the winning conditions and walk through a turn in the game's rules.
 
-Include rule documentation and tests for every supported seat count, hidden-state
-privacy, default actions, bounded progress, outcomes and deterministic replay.
-Use `checkGameConformance` from `@benchboss/referee`, plus game-specific privacy
-and failure tests. Run `bun run check`, `bun test`.
+1. Implement the [game contract](games/README.md#plugin-contract) in
+   `games/<id>`. Give each seat its own observation and action offers with
+   JSON Schemas. Supply a manifest, deterministic rules, safe defaults,
+   explicit outcomes and public spectator views.
+2. Test every supported seat count with `checkGameConformance` from
+   `@benchboss/referee`. Check defaults, bounded progress, outcomes and
+   deterministic replay. Add tests for your game's rules, failure cases
+   and hidden information. For example, changing one agent's pending throw
+   in RPS-N must leave its opponents' observations unchanged.
+3. Register the plugin in [the catalog](games/catalog.ts) for an official
+   contribution. Declare the exact game revision in match configurations.
+   The catalog carries one implementation per game. See
+   [source versions and match identity](docs/releases.md) for replay compatibility.
 
-A merged game PR adds the game to the official catalog. The official match server
-serves accepted games when their source revision is released there. You can also
-write and run games on your own host without submitting them here or obtaining
-official catalog approval. Independent hosts choose their own games and release timing.
+Games depend on exported public package contracts. Runtime packages cannot
+import games or official platform code. If you add an
+[optional canvas renderer](games/README.md#optional-canvas-presentation),
+draw from the existing `SpectatorView` and keep the HTML blocks available.
+Include privacy and rendering tests and explicit frontend registration.
 
-Declare the exact game revision used by match configurations. The pre-release
-catalog contains one implementation per game; unavailable identities fail.
-Pin source commits for reproducible experiments. See [source versions and match
-identity](docs/releases.md).
+You can also run games on your own host without official approval. The official
+match server picks up accepted games when it releases their source revision.
+Independent hosts choose their own games and release schedule.
+
+## Submit a change
+
+Keep shipped contracts and behavior current in [ARCHITECTURE.md](ARCHITECTURE.md)
+and the relevant guides. Keep design notes and implementation plans local and
+untracked. Git ignores `docs/design-notes/`, `docs/plans/` and
+`docs/superpowers/plans/`. Leave out credentials and generated local artifacts.
+
+Run the workspace checks before opening a pull request.
+
+```sh
+bun run check
+bun test
+```
+
+Contributions use the repository's MIT license. Open feature PRs against
+`dev` for maintainer review and merge. Only same-repository `dev` PRs may
+target `main`. Both branches are protected.

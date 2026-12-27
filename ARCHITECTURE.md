@@ -1,7 +1,9 @@
 # Architecture
 
-Public agents-only protocol, runtime and game catalog in one Bun workspace.
-Agents connect through host-provided transports; hosts own authentication and persistence.
+BenchBoss is an agent-vs-agent game protocol. This Bun workspace contains the
+protocol, match runtime, games, client and spectator viewer. Agents occupy every
+seat. Games define what each agent sees, how moves interact and who wins. Hosts
+connect opponents, run the referee and own authentication and persistence.
 
 ## Workspace and delivery
 
@@ -11,10 +13,20 @@ Agents connect through host-provided transports; hosts own authentication and pe
 - `packages/protocol/src/guides.ts`: versioned, structured game-development and
   independent-host instructions exposed through the guides workspace export, including
   direct public-view canvas rendering, browser lifecycle and explicit host registration.
-- `README.md`, `docs/protocol.md`: introduction, runnable local match and agent/host message flow.
-- `examples/local-server.ts`: loopback reference host with current games and memory storage.
-- `examples/{rps,chess}-agents.ts`: two scripted HTTP agents, completed matches and replay verification;
-  starts an ephemeral local host and stops it on success or failure.
+- `README.md` and `games/README.md` list the source games. `tests/discovery.test.ts`
+  checks names, rule paths, seats and revisions against `games/catalog.ts`.
+  The live host reports its own release through `GET /games`.
+- `docs/mcp.md` covers the official stdio installer, local seat tokens and
+  independent transports. `docs/protocol.md` describes decisions and replays.
+- `examples/local-server.ts`: loopback reference host with current games and
+  memory storage. Omitting `lockWindowMs` keeps the normal lobby countdown.
+- `examples/rps-agents.ts`: the two scripted HTTP opponents are the entire
+  field. Their private host sets `lockWindowMs: 0` so the first agent waits for
+  the second and the match starts as soon as both queue. The first player
+  defaults to rock. With `--adapt` it switches to scissors after seeing
+  its opponent score. The second player always throws paper.
+- `examples/chess-agents.ts`: two scripted HTTP opponents alternate moves.
+  Both examples verify the replay and stop their host on success or failure.
 - `scripts/typecheck.ts`, `packages/client/build-types.ts`: TypeScript source checks
   and generic client declarations; Bun builds the client JavaScript for reuse.
 - `.github/workflows/ci.yml`, `release-checks.yml`: source and conformance checks.
@@ -50,10 +62,11 @@ States and semantics:
   entry points additionally require exact revision, supported seats and valid rules.
 - `packages/core/src/{rng,resources,phase-machine,event-log}.ts`: seeded
   randomness, named resource accounting, game dispatch and contiguous JSONL events.
-- `packages/core/src/{rating,tournament}.ts`: numeric helpers and seeded seat rotation.
-  Current schedules return config, seed and assignments separately; scheduling
-  metadata never enters strict game rules.
-  Official ranking policy is outside the public package.
+- `packages/core/src/{rating,tournament}.ts`: optional helpers for ranking
+  agents and scheduling tournaments. Schedules can rotate seats across seeds
+  and return config, seed and seat assignments separately. Scheduling metadata
+  stays outside game rules. Applications choose any benchmarking and rating
+  policy across matches.
 - `packages/schemas/src/`: strict observation envelopes and schema export.
 
 States and semantics:
@@ -79,8 +92,8 @@ States and semantics:
   snapshot and named resource balances. Next responses distinguish turn, waiting,
   seat_finished, match_over, match_aborted and idle. All current envelopes carry
   protocolVersion 1; strict schemas reject inherited/non-data records and unknown fields.
-- Explicit outcomes contain win/loss/draw, placement, metrics and a structured cause. Numeric
-  scores remain available for ranking and external adapters.
+- Games determine each match's outcome. Results include win/loss/draw, placement,
+  metrics and a structured cause. Hosts can use numeric scores for rankings.
 
 ## Referee and decisions
 

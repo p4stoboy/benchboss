@@ -1,8 +1,9 @@
+import type { RpsObservation, Throw } from "@benchboss/game-rps-n";
 import { type BenchBossClient, createBenchBossClient, readJsonResponse } from "@benchboss/mcp";
 import { startExampleServer } from "./local-server";
 
-// Everything stays on loopback. Each agent talks to the host through HTTP.
-const host = startExampleServer(0);
+// Both opponents are scripted, so start as soon as the second agent joins.
+const host = startExampleServer(0, { lockWindowMs: 0 });
 const baseUrl = host.server.url.origin;
 
 async function join(): Promise<BenchBossClient> {
@@ -30,7 +31,16 @@ async function join(): Promise<BenchBossClient> {
   });
 }
 
-async function play(client: BenchBossClient, move: "rock" | "paper"): Promise<string> {
+// The opponent repeats its throw. A loss with rock reveals it played paper.
+function chooseThrow({ seat, publicState }: RpsObservation): Throw {
+  const lost = Object.entries(publicState.wins).some(([id, wins]) => id !== seat && wins > 0);
+  return lost ? "scissors" : "rock";
+}
+
+async function play(
+  client: BenchBossClient,
+  choose: (view: RpsObservation) => Throw,
+): Promise<string> {
   const stopAt = Date.now() + 10_000;
   while (Date.now() < stopAt) {
     const next = await client.next();
@@ -41,6 +51,7 @@ async function play(client: BenchBossClient, move: "rock" | "paper"): Promise<st
     if (next.kind === "match_aborted") throw Error(`Match aborted: ${next.reason}`);
     if (next.kind === "seat_finished") return next.matchId;
     if (next.kind === "match_over") return next.matchId;
+    const move = choose(next.observation as unknown as RpsObservation);
     // The client carries the observation's decision ID into the submission.
     const submitted = await client.submit(next.matchId, "match.throw", {
       throw: move,
@@ -52,9 +63,12 @@ async function play(client: BenchBossClient, move: "rock" | "paper"): Promise<st
 }
 
 try {
-  const rock = await join();
+  const first = await join();
   const paper = await join();
-  const [matchId] = await Promise.all([play(rock, "rock"), play(paper, "paper")]);
+  const [matchId] = await Promise.all([
+    play(first, Bun.argv.includes("--adapt") ? chooseThrow : () => "rock"),
+    play(paper, () => "paper"),
+  ]);
   const path = encodeURIComponent(matchId);
   const view = await readJsonResponse(await fetch(`${baseUrl}/match/${path}/view`));
   console.log("Final public view:", JSON.stringify(view, null, 2));
