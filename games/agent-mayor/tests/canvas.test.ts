@@ -14,7 +14,7 @@ import {
   readRegion,
 } from "../src/canvas";
 import { connected } from "../src/grid";
-import { required } from "../src/model";
+import { type Order, required } from "../src/model";
 import { plugin } from "../src/plugin";
 
 function draw(view: SpectatorView, selection: MapSelection = {}) {
@@ -75,7 +75,7 @@ beforeAll(() => {
       s = r.session;
     }
     const target = s.state.world.cities[0]?.assets.find((a) => a.kind === "clinic" && a.site);
-    const orders =
+    const orders: Order[] =
       i === 0
         ? [
             { id: "clinic", x: 0, y: 0 },
@@ -84,6 +84,7 @@ beforeAll(() => {
         : i === 1
           ? [{ id: "retire", asset: required(target).id }]
           : [];
+    if (i === 19) orders.push({ id: "property_tax", cents: 50 });
     const r = step(s, {
       kind: "callTool",
       seat,
@@ -147,6 +148,18 @@ describe("Agent Mayor recorded map playback", () => {
     expect(city.trace).not.toEqual(plan.trace);
     expect(draw(end, { layer: "grid", year: 5 }).trace).toEqual(plan.trace);
     expect(end).toEqual(before);
+  });
+  it("reports the same rent in ward coverage and the map after a property tax change", () => {
+    const table = end.blocks.find((b) => b.title === "Ward coverage");
+    if (table?.kind !== "table") throw Error("missing ward coverage");
+    const rentColumn = table.columns.indexOf("Rent (cents)");
+    for (const id of seats) {
+      const grid = required(readCity(end, id, 100));
+      for (const ward of grid.wards) {
+        const row = required(table.rows.find(([who, name]) => who === id && name === ward.name));
+        expect(row[rentColumn]).toBe(ward.rent);
+      }
+    }
   });
   it("keeps the text fallback for missing, ambiguous or out-of-grid records", () => {
     expect(draw({ ...start, blocks: [] }).ok).toBeFalse();

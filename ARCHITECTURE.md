@@ -328,7 +328,8 @@ States and semantics:
   every explicit parcel, then place automatic orders in catalogue order.
   The access penalty affects productive capacity, traffic and station time.
   Nearby amenities, industry and housing access affect the next market rent
-  shown to the mayor, used for accounts and relocation.
+  shown to the mayor, used for accounts and relocation. Ward coverage and
+  the replay map report the same market rent including the property tax share.
   The regional survey is public. The terminal projection adds parcel deltas
   (location, condition, capacity, access and improvements), ward and city
   totals, movement, plans and scores at five-year boundaries. Year zero

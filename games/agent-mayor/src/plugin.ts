@@ -4,7 +4,7 @@ import { silence } from "./council";
 import { type CityState, average, makeAgentMayor, manifest, overview, phase, ready } from "./game";
 import { offersFor } from "./interests";
 import { mapTables, regionTables } from "./map-history";
-import { CREDIT, WARDS, required } from "./model";
+import { CREDIT, WARDS, marketRent, required } from "./model";
 import { outcomes } from "./population";
 
 const display = (x: number) => Number(x.toFixed(2));
@@ -199,7 +199,7 @@ function terminalTables(s: CityState): SpectatorBlock[] {
           c.seat,
           required(WARDS[w.id]),
           w.market + w.supported,
-          w.rent + w.landValue,
+          marketRent(c, w),
           w.utilityPct < 0 ? "—" : w.utilityPct,
           w.healthPct < 0 ? "—" : w.healthPct,
           w.air,
