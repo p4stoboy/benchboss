@@ -247,11 +247,17 @@ States and semantics:
 ## Game catalog and replay verification
 
 - `games/catalog.ts`: one entry per enabled game with its exact revision.
-- `games/package.json` and `games/{rps-n,spy,chess,battle-royale,city-limits}/package.json`: declare game modules' direct dependencies, including public types used by shipped
+- `games/package.json` and `games/{rps-n,spy,chess,battle-royale,wardline}/package.json`: declare game modules' direct dependencies, including public types used by shipped
   source, so standalone installs resolve them without workspace hoisting.
-- `games/city-limits/src/{game,plugin,plans,catalog}.ts`: v1 simultaneous plans,
+- `games/wardline/src/{game,plugin,plans,catalog}.ts`: v1 simultaneous plans,
   deterministic quotation, aggregate observations and public score tables.
   `src/council.ts` delivers sealed council statements and letters before planning.
+  `src/region.ts` seeds an independent 65×65 survey, assigns the mayor's
+  chosen location and measures journeys between sites. `src/geometry.ts`
+  contains shared coordinates and street paths. `src/grid.ts` reserves
+  parcels and calculates frontage, access, land values and residential exposure.
+  `src/map-history.ts` records a starting snapshot and settlement changes
+  separately from the private census, outside all player observations.
   `src/interests.ts` publishes the shared company board from `src/sponsors.ts` and settles signed contracts. `src/civic.ts` resolves
   annual incidents after household accounts and before scoring.
   `src/checkpoint.ts` stores persistent household and person fields between
@@ -308,7 +314,26 @@ States and semantics:
 
 States and semantics:
 
-- City Limits accepts 2–8 seats (default 4) and empty rules. Every five years
+- Wardline uses a seeded public region. Each seat chooses one of three
+  sites in its sector by code or exact coordinate during the first council.
+  The referee reveals choices together before planning and defaults to B.
+  Terrain affects resource yield and station construction. Distance affects
+  rail travel, migration and cross-city pollution. City grids stay private
+  until terminal. Coordinates are integers, east and south from zero. Four
+  8×8 wards form a 16×16 grid. New sites use free parcels and up to six
+  permits per ward. Ward-only orders select free lots deterministically.
+  Street extensions and transit stops connect locations. Conversion keeps
+  the lot and retirement releases it on completion. Funded, staffed roads
+  must reach a permanent street to serve parcels and stops. First reserve
+  every explicit parcel, then place automatic orders in catalogue order.
+  The access penalty affects productive capacity, traffic and station time.
+  Nearby amenities, industry and housing access affect the next market rent
+  shown to the mayor, used for accounts and relocation.
+  The regional survey is public. The terminal projection adds parcel deltas
+  (location, condition, capacity, access and improvements), ward and city
+  totals, movement, plans and scores at five-year boundaries. Year zero
+  is the opening inventory before the first annual dispatch.
+- Wardline accepts 2–8 seats (default 4) and empty rules. Every five years
   the `council` phase collects one sealed `match.council` per mayor. A statement
   (0–320 code points) goes public and letters (one per other seat, 1–320 each)
   go to their recipients together before `plan`. Silence is the default.
@@ -370,7 +395,7 @@ States and semantics:
   factory jobs in the chosen ward above its opening employment. Marginal
   hires requiring the rebate wait for actual baseline hires. Reserve
   their rebates before ordinary incremental jobs within one annual cap.
-- City Limits counts up to four affordable housing places per occupied
+- Wardline counts up to four affordable housing places per occupied
   home. Larger families remain intact and can still migrate. Livelihood
   credit per worker rises linearly between 400 and 800 cents after tax
   and commute. Unemployed workers earn zero. Migration uses the same range
@@ -390,7 +415,7 @@ States and semantics:
   recreation bookings, each against its own capacity. Projections
   and failed bookings have no effect. Pooled supply has no site-level
   consumption count.
-- City Limits scores a timely, reliable primary journey once per resident.
+- Wardline scores a timely, reliable primary journey once per resident.
   Among paths to a destination, prefer an available trip up to 25 minutes
   with condition at least 75 and a reserve of 10% of opening directional
   seats (rounded down) after booking.
@@ -422,7 +447,7 @@ States and semantics:
   throughput then lowest yard ID. Winners ship local output first,
   then adjacent factories by ID. Only shipped off-site units generate
   freight traffic at origin. Ties at the regional cutoff lose.
-- Catalog revisions are `1.4.0` for City Limits, `1.0.0` for RPS, Spy and Chess and `3.3.0` for Battle
+- Catalog revisions are `1.0.0` for Wardline, RPS, Spy and Chess and `3.3.0` for Battle
   Royale. RPS supports 2–10 seats; Spy supports 5/7/9; Chess supports 2; Battle
   Royale supports 2–30 (default 4). Each game has one implementation; unavailable
   revisions fail, so records made under an earlier revision render from their
@@ -664,6 +689,13 @@ States and semantics:
   Host-supplied CanvasTheme colors/fonts stay outside recorded state. Resize and
   pixel-density changes repaint in CSS pixels; disposal removes listeners.
   Root exports remain DOM-free; no game code is loaded from public data.
+- `games/wardline/src/{canvas,map-reader,draw-region,draw-city}.ts` expose
+  `@benchboss/game-wardline/canvas` for protocol 1, runtime 0.1.0 and game
+  revision 1.0.0. Region draws from public survey rows. City and Grid use
+  only a terminal result and the recorded settlement tables. Selection is
+  local to the viewer. Missing or malformed required rows return false for
+  HTML fallback. Seeking reapplies recorded changes through the selected
+  year from 0 to 100 in steps of 5, without running the referee.
 - `games/chess/src/canvas.ts` implements the browser companion exported at
   `@benchboss/game-chess/canvas`. It reads the existing FEN and UCI blocks for
   protocol 1/runtime 0.1.0/Chess revision 1.0.0. FEN decoding is internal to the

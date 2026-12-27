@@ -21,9 +21,9 @@
         "@benchboss/core": "workspace:*",
         "@benchboss/game-battle-royale": "workspace:*",
         "@benchboss/game-chess": "workspace:*",
-        "@benchboss/game-city-limits": "workspace:*",
         "@benchboss/game-rps-n": "workspace:*",
         "@benchboss/game-spy": "workspace:*",
+        "@benchboss/game-wardline": "workspace:*",
         "@benchboss/protocol": "workspace:*",
         "@benchboss/referee": "workspace:*",
         "@benchboss/schemas": "workspace:*",
@@ -57,15 +57,6 @@
         "@benchboss/host": "workspace:*",
       },
     },
-    "games/city-limits": {
-      "name": "@benchboss/game-city-limits",
-      "version": "0.1.0",
-      "dependencies": {
-        "@benchboss/core": "workspace:*",
-        "@benchboss/protocol": "workspace:*",
-        "@benchboss/referee": "workspace:*",
-      },
-    },
     "games/rps-n": {
       "name": "@benchboss/game-rps-n",
       "version": "0.1.0",
@@ -86,6 +77,16 @@
         "@benchboss/referee": "workspace:*",
         "@benchboss/schemas": "workspace:*",
         "zod": "^3.23",
+      },
+    },
+    "games/wardline": {
+      "name": "@benchboss/game-wardline",
+      "version": "0.1.0",
+      "dependencies": {
+        "@benchboss/core": "workspace:*",
+        "@benchboss/protocol": "workspace:*",
+        "@benchboss/referee": "workspace:*",
+        "@benchboss/viewer": "workspace:*",
       },
     },
     "packages/client": {
@@ -161,11 +162,11 @@
 
     "@benchboss/game-chess": ["@benchboss/game-chess@workspace:games/chess"],
 
-    "@benchboss/game-city-limits": ["@benchboss/game-city-limits@workspace:games/city-limits"],
-
     "@benchboss/game-rps-n": ["@benchboss/game-rps-n@workspace:games/rps-n"],
 
     "@benchboss/game-spy": ["@benchboss/game-spy@workspace:games/spy"],
+
+    "@benchboss/game-wardline": ["@benchboss/game-wardline@workspace:games/wardline"],
 
     "@benchboss/games": ["@benchboss/games@workspace:games"],
 
