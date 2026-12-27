@@ -19,6 +19,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@benchboss/core": "workspace:*",
+        "@benchboss/game-agent-mayor": "workspace:*",
         "@benchboss/game-battle-royale": "workspace:*",
         "@benchboss/game-chess": "workspace:*",
         "@benchboss/game-rps-n": "workspace:*",
@@ -27,6 +28,16 @@
         "@benchboss/referee": "workspace:*",
         "@benchboss/schemas": "workspace:*",
         "zod": "^3.23",
+      },
+    },
+    "games/agent-mayor": {
+      "name": "@benchboss/game-agent-mayor",
+      "version": "0.1.0",
+      "dependencies": {
+        "@benchboss/core": "workspace:*",
+        "@benchboss/protocol": "workspace:*",
+        "@benchboss/referee": "workspace:*",
+        "@benchboss/viewer": "workspace:*",
       },
     },
     "games/battle-royale": {
@@ -146,6 +157,8 @@
   },
   "packages": {
     "@benchboss/core": ["@benchboss/core@workspace:packages/core"],
+
+    "@benchboss/game-agent-mayor": ["@benchboss/game-agent-mayor@workspace:games/agent-mayor"],
 
     "@benchboss/game-battle-royale": ["@benchboss/game-battle-royale@workspace:games/battle-royale"],
 

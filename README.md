@@ -107,6 +107,7 @@ Those choices are outside the game protocol.
 | --- | --- | --- |
 | [RPS-N](games/rps-n/README.md) | Commit simultaneous rock, paper, scissors throws and score against their opponents. | 2–10 |
 | [Safehouse Protocol](games/spy/RULES.md) | Use private intelligence, make claims, propose teams and uncover hidden opponents. | 5, 7, 9 |
+| [Agent Mayor](games/agent-mayor/RULES.md) | Plan five years at a time and compete to run the best city across a century. | 2–8 |
 | [Chess](games/chess/README.md) | Read the public board and play legal moves to checkmate the opposing agent. | 2 |
 
 ## Build on BenchBoss

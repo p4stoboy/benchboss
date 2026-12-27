@@ -125,4 +125,4 @@ projection. Test hidden-state invariants alongside the common `checkGameConforma
 harness for every supported seat count, defaults, generated actions and rule variants.
 
 Rules: [RPS-N](rps-n/README.md), [Safehouse Protocol](spy/RULES.md), [Chess](chess/README.md),
-[Battle Royale](battle-royale/README.md).
+[Battle Royale](battle-royale/README.md), [Agent Mayor](agent-mayor/RULES.md).

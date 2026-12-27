@@ -1,0 +1,205 @@
+import { describe, expect, it } from "bun:test";
+import { mkSeatId } from "@benchboss/core";
+import {
+  newSession,
+  observe,
+  publicFrames,
+  sessionLog,
+  step,
+  verifyPluginReplay,
+} from "@benchboss/referee";
+import { gameConfig } from "../../tests/config";
+import { respond, speak } from "../sim/mayors";
+import { simulate } from "../sim/run";
+import { strategies, strategy } from "../sim/strategies";
+import { silence } from "../src/council";
+import { required } from "../src/model";
+import { plugin } from "../src/plugin";
+
+function session(n = 2, seed = "hidden-seed") {
+  const seats = Array.from({ length: n }, (_, i) => mkSeatId(i));
+  return newSession({
+    game: plugin.makeGame(),
+    config: gameConfig(plugin.manifest, "cities", seats),
+    seed,
+    ...plugin,
+    defaultAction: plugin.safeDefault,
+  });
+}
+function planning(s: ReturnType<typeof session>, withCouncil = false) {
+  let current = s;
+  for (const { seat } of s.state.world.cities.slice().reverse()) {
+    const w = s.state.world;
+    const c = required(w.cities.find((x) => x.seat === seat));
+    const input = withCouncil ? speak(w, c, required(strategies[c.id])) : silence();
+    const r = step(current, { kind: "callTool", seat, tool: "match.council", input });
+    expect(r.output.ok).toBeTrue();
+    current = r.session;
+  }
+  expect(current.state.phase).toBe("plan");
+  return current;
+}
+const tool = "match.plan";
+const mayor = mkSeatId(0);
+const other = mkSeatId(1);
+const plan = {
+  kind: "plan",
+  budgets: "auto",
+  orders: [{ id: "clinic", ward: "Works" }],
+  message: "private until settled",
+} as const;
+describe("Agent Mayor v1", () => {
+  it("keeps an uncommitted rival's observations identical across different sealed plans", () => {
+    const initial = planning(session());
+    const submit = (input: unknown) =>
+      step(initial, { kind: "callTool", tool, seat: mayor, input }).session;
+    const a = submit(plan);
+    const b = submit({ kind: "caretaker" });
+    expect(observe(a, other)).toEqual(observe(b, other));
+    expect(plugin.publicView(a.state)).toEqual(plugin.publicView(b.state));
+    expect(plugin.makeGame().step(a.state)).toBe(a.state);
+    expect(JSON.stringify(observe(a, other))).not.toMatch(
+      /private until settled|hidden-seed|"members"|"households"|"census"/,
+    );
+    expect(step(a, { kind: "callTool", tool, seat: mayor, input: plan }).output.ok).toBeFalse();
+    const result = step(a, { kind: "commitDefault", seat: other }).session;
+    expect(result.state.world.year).toBe(5);
+    expect(result.state.receipts).toHaveLength(10);
+    expect(JSON.stringify(plugin.publicView(result.state))).toContain(plan.message);
+    expect(initial.state.world.year).toBe(0);
+    expect(a.state.world.cities[0]?.message).toBe("");
+  });
+  it("shows only public standings to rivals and spectators while the owner sees their records", () => {
+    const game = plugin.makeGame();
+    const initial = planning(session());
+    const sealed = step(initial, { kind: "callTool", tool, seat: mayor, input: plan }).session;
+    const settled = step(sealed, { kind: "commitDefault", seat: other }).session.state;
+    const city = required(settled.world.cities[0]);
+    const exact = required(game.score(settled)[mayor]);
+    const rival = game.observe(settled, other);
+    expect(rival.publicState.cities[0]).toEqual({
+      seat: mayor,
+      score: Number(exact.toFixed(2)),
+      message: plan.message,
+      contract: null,
+    });
+    const owner = game.observe(settled, mayor);
+    expect(owner.publicState).toEqual(rival.publicState);
+    expect(owner.privateState).toMatchObject({
+      people: required(settled.census[0]).people,
+      cash: city.cash,
+      averageScore: exact,
+      score: city.score,
+      ratings: city.ratings,
+      orders: plan.orders,
+      ledger: city.ledger,
+    });
+
+    // Vary private details after settlement without changing the public result.
+    const altered = structuredClone(settled);
+    const hidden = required(altered.world.cities[0]);
+    hidden.orders = [];
+    hidden.cash++;
+    hidden.ledger.jobs++;
+    hidden.ledger.civic.crimes++;
+    hidden.ratings.fill(0);
+    hidden.topics.push("Energy");
+    required(hidden.wards[0]).rent++;
+    required(altered.census[0]).people++;
+    expect(game.observe(altered, mayor).privateState).not.toEqual(owner.privateState);
+    expect(game.observe(altered, other)).toEqual(rival);
+    expect(plugin.publicView(altered)).toEqual(plugin.publicView(settled));
+  });
+  it("charges semantic retries, defaults on exhaustion and times out the other seat exactly once", () => {
+    let s = planning(step(session(), { kind: "advanceTime", at: 0 }).session);
+    const input = { ...plan, orders: [{ id: "study", topic: "Applied science" }] };
+    const first = step(s, { kind: "callTool", seat: mayor, tool, input });
+    expect(first.output.ok).toBeFalse();
+    expect(first.session.state.pending[0]).toBeNull();
+    s = step(first.session, { kind: "callTool", seat: mayor, tool, input }).session;
+    expect(s.state.pending[0]).toEqual({ kind: "caretaker" });
+    s = step(s, { kind: "advanceTime", at: 60000 }).session;
+    expect(s.state.world.year).toBe(5);
+    expect(s.state.world.cities.every((c) => !c.topics.length)).toBeTrue();
+    expect(
+      step(planning(s), { kind: "callTool", seat: mayor, tool, input: plan }).output.ok,
+    ).toBeTrue();
+  });
+  it("rejects invalid lobby sizes, alternate revisions and injected rule overrides", () => {
+    const cfg = gameConfig(plugin.manifest, "illegal", [mayor, other]);
+    expect(cfg.identity.revision).toBe("1.0.0");
+    for (const c of [
+      { ...cfg, seats: [mayor] },
+      { ...cfg, identity: { ...cfg.identity, revision: "other" } },
+      { ...cfg, identity: { ...cfg.identity, revision: "1.1.0" } },
+      { ...cfg, identity: { ...cfg.identity, revision: "1.2.0" } },
+      { ...cfg, identity: { ...cfg.identity, revision: "1.3.0" } },
+      { ...cfg, identity: { ...cfg.identity, revision: "1.4.0" } },
+      { ...cfg, rules: { years: 5 } },
+    ])
+      expect(() => plugin.makeGame().newMatch(c, "seed")).toThrow();
+  });
+  it("replays an eight-seat century and agrees with the in-memory simulator despite reverse commitment order", () => {
+    const seed = "parity";
+    let shipments = 0;
+    let idleCost = 0;
+    let boardings = 0;
+    let s = step(session(8, seed), { kind: "advanceTime", at: 0 }).session;
+    for (let turn = 0; turn < 20; turn++) {
+      s = planning(s, true);
+      const w = s.state.world;
+      for (const c of w.cities.slice().reverse()) {
+        const policy = required(strategies[c.id]);
+        const input = respond(
+          w,
+          c,
+          policy,
+          required(s.state.council ?? undefined),
+          strategy(w, c, policy),
+          false,
+        );
+        const r = step(s, { kind: "callTool", tool, input, seat: c.seat });
+        expect(r.output.ok).toBeTrue();
+        s = r.session;
+      }
+      expect(s.state.world.year).toBe((turn + 1) * 5);
+      for (const city of s.state.world.cities)
+        for (const a of city.assets) {
+          if (a.site && ["health", "education", "safety"].includes(a.department) && !a.hires)
+            idleCost += a.spent;
+          if (a.kind === "freight_yard") shipments += a.used;
+          if (!a.group && (a.kind === "bus" || a.kind === "metro")) boardings += a.used;
+        }
+    }
+    const log = sessionLog(s);
+    const summary = simulate({ seed, lineup: [...strategies] }, true);
+    expect(shipments).toBeGreaterThan(0);
+    expect(idleCost).toBeGreaterThan(0);
+    expect(summary.reduce((n, r) => n + required(r.metrics).unstaffedSpend, 0)).toBe(idleCost);
+    expect(boardings).toBeGreaterThan(0);
+    expect(summary.reduce((n, r) => n + required(r.metrics).shipped, 0)).toBe(shipments);
+    expect(summary.reduce((n, r) => n + required(r.metrics).boardings, 0)).toBe(boardings);
+    expect(summary.some((r) => required(r.activity).contracts > 0)).toBeTrue();
+    expect(summary.some((r) => required(r.activity).outreachYears > 0)).toBeTrue();
+    const result = plugin.publicView(s.state).result;
+    for (const c of summary) {
+      expect(plugin.makeGame().score(s.state)[mkSeatId(c.city)]).toBe(c.score);
+      expect(result?.seats[c.city]?.placement).toBe(c.rank);
+      expect(s.state.world.cities[c.city]?.diary.length).toBe(required(c.activity).entries);
+      expect(s.state.world.cities[c.city]?.ledger.civic.unsolved).toBe(
+        required(c.activity).unsolved,
+      );
+      expect(s.state.census[c.city]?.people).toBe(c.snapshots.at(-1)?.[1]);
+    }
+    expect(plugin.makeGame().legalActions(s.state, mayor)).toEqual([]);
+    expect(plugin.makeGame().observe(s.state, mayor).publicState.offers).toEqual([]);
+    expect(plugin.publicView(s.state).blocks).toContainEqual(
+      expect.objectContaining({ title: "Annual accounts", rows: expect.any(Array) }),
+    );
+    expect(publicFrames(s).length).toBeGreaterThan(20);
+    expect(verifyPluginReplay({ plugin, config: s.config, seed, log }).ok).toBeTrue();
+    expect(
+      verifyPluginReplay({ plugin, config: s.config, seed, log: log.slice(1) }).ok,
+    ).toBeFalse();
+  }, 60000);
+});

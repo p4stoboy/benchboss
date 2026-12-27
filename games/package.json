@@ -9,6 +9,7 @@
     "@benchboss/core": "workspace:*",
     "@benchboss/game-battle-royale": "workspace:*",
     "@benchboss/game-chess": "workspace:*",
+    "@benchboss/game-agent-mayor": "workspace:*",
     "@benchboss/game-rps-n": "workspace:*",
     "@benchboss/game-spy": "workspace:*",
     "@benchboss/protocol": "workspace:*",
