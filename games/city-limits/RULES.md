@@ -134,12 +134,17 @@ shares can change without consuming orders.
 3. Hire local public crews, starter groups first. At standard pay, new
    public homes, towers, freight yards, buses, substations, waterworks
    and sewers each use half a credit and five staff per year. Metro uses
-   one credit and ten staff. Commission usable capacity limited by condition,
+   one credit and ten staff. Each park or cycleway uses 0.1 credit and one
+   worker. Solar uses 0.2 credit and two workers. These facilities lose
+   condition when underfunded. Commission usable capacity limited by condition,
    funding and paid staff hours. Dispatch local backup, generation and grid
    trade. Prioritise water and sanitation, health and safety, occupied homes,
-   education, transport, other services, firms and vacant homes. Share
-   1,120 water connections per mayor regionally. Only serviced vacancies
-   can take migrants.
+   education, transport, other services and firms. Vacant homes can reserve
+   spare power after trade without running a plant or buying power. Towers
+   need two power units per home. Occupied homes draw first from the regional
+   pool of 1,120 water connections per mayor after local emergency deliveries,
+   even without electricity or sewerage. Only powered, sewer-connected
+   vacancies compete for the remainder. Only serviced vacancies take migrants.
 4. Private employers need orders, power, nonnegative expected margin and a
    qualified worker. Prior spending, recent hires, population, building
    completions and exports influence demand. Wages respond to vacancies.
@@ -213,20 +218,35 @@ livelihoods ages 18–64. An empty opening city earns zero that year.
 
 | Outcome | Weight | Measured result |
 | --- | ---: | --- |
-| Housing | 10 | Rent within 35% of household income |
-| Livelihoods | 10 | Pay after tax and commute of at least 800 cents |
+| Housing | 10 | Rent within 35% of household income, up to four residents per home |
+| Livelihoods | 10 | Net pay after tax and commute, sliding from 400 to 800 cents |
 | Healthcare | 9 | Treatment received |
 | Education | 9 | Pupil served |
 | Mobility | 8 | Timely, reliable primary journey |
 | Safety | 7 | Fire and patrol coverage adjusted for unresolved incidents |
 | Utilities | 7 | Housed with power, water and sewer access |
 | Culture | 5 | Recreation received |
-| Environment | 5 | Ward within air and noise limits |
+| Environment | 5 | Two parts air quality and one part noise quality |
 | Growth | 6 | Serviced population scaled by service and fiscal coverage |
 | Finances | 9 | Recurring receipts covering obligations plus 10% |
 | Life expectancy | 5 | Common life-table estimate, scaled from 70 to 85 years |
 | Sustainability | 5 | Five-year workforce replacement and projected school and elder care |
 | Retention | 5 | Surviving opening residents who stayed |
+
+**Housing** counts the first four affordable places in each household.
+Larger families stay together and can still move. Every resident remains
+in the denominator and eligible for other outcomes.
+
+**Livelihoods** give zero credit for unemployment or net pay of 400 cents
+or less and full credit at 800 cents or more. Between them credit rises
+linearly. Skill-specific migration preferences use the same measure.
+Outside applicants use actual hiring rates.
+
+**Environment** grades air exposure linearly from full credit at 40 or
+below to zero at 100 or above. Noise follows the same pattern from 10
+to 30. The combined quality enters three-year migration and survival
+histories. The ward's `clean` flag reports compliance with the air and
+noise limits of 70 and 20 separately from this rating.
 
 **Mobility** counts one primary journey per resident. Under sixes need
 childcare, pupils need school, working-age residents need a job, working-age

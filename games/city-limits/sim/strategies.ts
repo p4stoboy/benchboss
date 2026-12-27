@@ -111,9 +111,44 @@ const studies: Record<Exclude<Strategy, "caretaker">, string[]> = {
   balanced: ["Energy", "Planning", "Transit", "Skills", "Logistics", "Efficiency"],
 };
 
+// Keep taxes low, borrow at opening and recruit where services have room.
+// Alternate expansion with jobs and services. Skip housing in soft markets.
+const managedGrowth = [
+  "office",
+  "public_homes",
+  "school",
+  "clinic",
+  "childcare",
+  "shops",
+  "infill",
+  "park",
+  "solar",
+  "fire_station",
+  "police_station",
+  "office",
+  "infill",
+  "substation",
+  "retrofit",
+  "factory",
+  "clinic",
+  "cycleway",
+  "school",
+  "park",
+  "retrofit",
+  "waterworks",
+  "sewers",
+  "solar",
+];
+
 // Scripted fixtures only. Candidates are checked against the same opening quote
 // as a submitted plan. No script reads another player's pending commitment.
-export function strategy(world: World, c: City, name: Strategy, cautious = false): Plan {
+export function strategy(
+  world: World,
+  c: City,
+  name: Strategy,
+  cautious = false,
+  managed = true,
+): Plan {
   if (name === "caretaker") return { kind: "caretaker" };
   const turn = world.year / 5;
   const orders: Order[] = [];
@@ -124,7 +159,8 @@ export function strategy(world: World, c: City, name: Strategy, cautious = false
     orders.push(o);
     return true;
   };
-  const names = cycle[name];
+  const isManaged = managed && name === "growth";
+  const names = isManaged ? managedGrowth : cycle[name];
   const tax =
     name === "growth" || name === "austerity"
       ? 8
@@ -136,9 +172,11 @@ export function strategy(world: World, c: City, name: Strategy, cautious = false
   if (name === "services" && c.propertyTax === 0) add({ id: "property_tax", cents: 25 });
   if (name === "austerity" && c.pay !== 90) add({ id: "public_pay", pct: 90 });
   if (name === "growth" && turn === 0) add({ id: "bond" });
-  const topic = studies[name].find((t) => !c.topics.includes(t));
+  const topics = isManaged ? ["Energy", "Planning", "Logistics", "Efficiency"] : studies[name];
+  const topic = topics.find((t) => !c.topics.includes(t));
   if (topic) add({ id: "study", topic });
-  const cashBuffer = cautious ? 10 : name === "austerity" ? 10 : name === "balanced" ? 3 : 1;
+  const cashBuffer =
+    cautious || name === "austerity" ? 10 : isManaged ? 5 : name === "balanced" ? 3 : 1;
   const has = (id: string) => c.assets.some((a) => a.kind === id);
   const wards = Array.from({ length: 4 }, (_, i) => required([2, 1, 3, 0][(i + turn) % 4]));
   const loc = (i: number) => required(WARDS[i]);
@@ -154,7 +192,19 @@ export function strategy(world: World, c: City, name: Strategy, cautious = false
     }
   }
   if (name === "services") add({ id: "welfare" }, cashBuffer);
-  if (name === "growth") add({ id: "welcome", ward: loc(required(wards[0])) }, cashBuffer);
+  if (name === "growth") {
+    const target = isManaged
+      ? wards.find((w) => {
+          const ward = required(c.wards[w]);
+          return (
+            ward.rent <= 300 &&
+            (ward.utilityPct === -1 || ward.utilityPct >= 95) &&
+            (ward.healthPct === -1 || ward.healthPct >= 75)
+          );
+        })
+      : wards[0];
+    if (target !== undefined) add({ id: "welcome", ward: loc(target) }, cashBuffer);
+  }
   if (name === "transit" && c.ledger.commuters > 0) {
     const bus = c.assets.find((a) => a.kind === "bus" && a.used > 0);
     if (bus) add({ id: "fare_relief", asset: bus.id }, cashBuffer);
@@ -167,6 +217,14 @@ export function strategy(world: World, c: City, name: Strategy, cautious = false
   const margin = c.ledger.recurring - c.ledger.obligations;
   let works = 0;
   const build = (kind: string, w: number) => {
+    if (isManaged && (kind === "public_homes" || kind === "infill")) {
+      const ward = required(c.wards[w]);
+      if (
+        ward.rent < 300 ||
+        ward.market + ward.supported > ward.servicedMarket + ward.servicedPublic
+      )
+        return false;
+    }
     const from = loc(w);
     const to = loc((w + (kind === "metro" ? 2 : 1)) % 4);
     if (["bus", "metro", "cycleway"].includes(kind)) return add({ id: kind, from, to }, cashBuffer);

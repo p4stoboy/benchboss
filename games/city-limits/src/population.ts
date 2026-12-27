@@ -1,5 +1,5 @@
 import { migrate, resident } from "./migration";
-import { type City, type Household, type Ward, type World, draw, rate } from "./model";
+import { type City, type Household, type Ward, type World, draw, rate, required } from "./model";
 import { forecast } from "./services";
 import type { Routes } from "./transport";
 export { populate } from "./migration";
@@ -107,6 +107,16 @@ function cohortShift(households: Household[]) {
   }
   return { workers, service, bands };
 }
+// Integer credit units keep the same signal in scores and migration.
+const PAY_RANGE = 400;
+function livelihoodCredit(net: number) {
+  return Math.min(PAY_RANGE, Math.max(0, net - 400));
+}
+
+function environmentQuality(air: number, noise: number) {
+  return Math.floor((2 * rate(Math.max(0, 100 - air), 60) + rate(Math.max(0, 30 - noise), 20)) / 3);
+}
+
 function sample() {
   return {
     residents: 0,
@@ -120,7 +130,6 @@ function sample() {
     safe: 0,
     utilities: 0,
     recreation: 0,
-    clean: 0,
     water: 0,
     homes: 0,
     familyHomes: 0,
@@ -135,18 +144,17 @@ function sample() {
   };
 }
 type Sample = ReturnType<typeof sample>;
-function record(w: Sample, h: Household, ward: Ward) {
+function record(w: Sample, h: Household) {
   const n = h.members.length;
   w.residents += n;
   w.homes++;
   if (h.affordable && h.home !== "none") {
-    w.housed += n;
+    w.housed += Math.min(4, n);
     if (n <= 4) w.familyHomes++;
   }
   if (h.home !== "none" && h.serviced) w.utilities += n;
   if (h.home !== "none" && h.water) w.water += n;
   if (h.gap === 0) w.noDeficit++;
-  if (ward.clean) w.clean += n;
   for (const p of h.members) {
     if (p.age < 6) {
       w.children++;
@@ -156,12 +164,12 @@ function record(w: Sample, h: Household, ward: Ward) {
       if (p.educated) w.educated++;
     } else if (p.age < 65) {
       w.workers++;
-      const living = p.job >= 0 && p.wage - p.tax - p.commuteFare >= 800;
-      if (living) w.living++;
+      const credit = p.job >= 0 ? livelihoodCredit(p.wage - p.tax - p.commuteFare) : 0;
+      w.living += credit;
       if (!p.absent) {
         const group = p.skill;
         w.applicants[group] = (w.applicants[group] ?? 0) + 1;
-        if (living) w.employed[group] = (w.employed[group] ?? 0) + 1;
+        w.employed[group] = (w.employed[group] ?? 0) + credit;
         if (p.job >= 0) w.hired++;
       }
     } else {
@@ -176,10 +184,11 @@ function record(w: Sample, h: Household, ward: Ward) {
   }
 }
 
-function measures(w: Sample) {
+function measures(w: Sample, ward: Ward) {
   // The first nine rows match the scorecard. The following signals feed
   // fertility, mortality and the separate migration preferences.
   const [ordinary, skilled, advanced] = w.applicants;
+  const n = w.residents;
   const counts = [
     w.housed,
     w.living,
@@ -189,7 +198,7 @@ function measures(w: Sample) {
     w.safe,
     w.utilities,
     w.recreation,
-    w.clean,
+    n * environmentQuality(ward.air, ward.noise),
     w.familyHomes,
     w.childcare,
     w.noDeficit,
@@ -197,22 +206,21 @@ function measures(w: Sample) {
     ...w.employed,
     w.hired,
   ];
-  const n = w.residents;
   const demand = [
     n,
-    w.workers,
+    w.workers * PAY_RANGE,
     n,
     w.pupils,
     n,
     n,
     n,
     n,
-    n,
+    n * 10000,
     w.homes,
     w.children,
     w.homes,
     w.elders,
-    ...w.applicants,
+    ...w.applicants.map((n) => n * PAY_RANGE),
     (ordinary ?? 0) + (skilled ?? 0) + (advanced ?? 0),
   ];
   return { counts, demand };
@@ -238,11 +246,10 @@ function profile(city: City) {
   const samples = city.wards.map(sample);
   for (const h of city.households) {
     const s = samples[h.ward];
-    const ward = city.wards[h.ward];
-    if (!s || !ward) throw Error("Invalid resident ward");
-    record(s, h, ward);
+    if (!s) throw Error("Invalid resident ward");
+    record(s, h);
   }
-  const rows = samples.map(measures);
+  const rows = samples.map((s, i) => measures(s, required(city.wards[i])));
   const opening = samples.reduce((n, s) => n + s.residents, 0);
   const cityMeans = Array.from({ length: 17 }, (_, i) => {
     const n = rows.reduce((sum, r) => sum + (r.demand[i] ?? 0), 0);

@@ -91,6 +91,7 @@ describe("City Limits v1", () => {
       { ...cfg, identity: { ...cfg.identity, revision: "other" } },
       { ...cfg, identity: { ...cfg.identity, revision: "1.0.0" } },
       { ...cfg, identity: { ...cfg.identity, revision: "1.1.0" } },
+      { ...cfg, identity: { ...cfg.identity, revision: "1.2.0" } },
       { ...cfg, rules: { years: 5 } },
     ])
       expect(() => plugin.makeGame().newMatch(c, "seed")).toThrow();

@@ -36,10 +36,29 @@ describe("Infrastructure operation", () => {
       expect(w.servicedMarket + w.servicedPublic).toEqual(w.market + w.supported);
   });
 
+  it("requires funding and labour for parks, cycleways and solar generation", () => {
+    for (const kind of ["park", "cycleway", "solar"]) {
+      const { world, a } = opening();
+      const item = asset("extension", kind, 0, kind === "cycleway" ? 1 : -1);
+      a.assets = [item];
+      staff(world);
+      expect(item.potential).toBe(0);
+      exposure(world);
+      expect(item.condition).toBeLessThan(100);
+      fund(world);
+      staff(world);
+      expect(item.spent).toBeGreaterThan(0);
+      expect(item.hires).toBeGreaterThan(0);
+      expect(item.potential).toBeGreaterThan(0);
+      expect(item.potential).toBeLessThan(item.capacity);
+    }
+  });
+
   it("funds part-year work, carries physical damage and cannot reopen a closed facility with payroll", () => {
     const { world, a } = opening();
     const clinic = asset("health", "clinic", 0);
     a.assets = [clinic, asset("solar", "solar", 0)];
+    fund(world);
     clinic.allocated = Math.floor(bill(clinic, a.pay) * 0.604);
     staff(world);
     dispatch(world);
@@ -169,7 +188,10 @@ describe("Infrastructure operation", () => {
     a.emergency = [{ id: "water_delivery", ward: "Works" }];
     dispatch(world);
     expect(a.ledger.water + b.ledger.water).toBeGreaterThan(regional);
-    expect(a.ledger.water).toBeGreaterThan(b.ledger.water);
+    // A delivery replaces drinking water drawn locally. Both cities can
+    // now reserve part of that released basin supply for new arrivals.
+    expect(b.ledger.water).toBeGreaterThan(regional / 2);
+    expect(a.ledger.water).toBe(b.ledger.water);
   });
 
   it("charges pollution for production, gives neighbours exposure and reduces emissions after retrofit", () => {
@@ -244,6 +266,7 @@ describe("Transport bookings", () => {
     route.privateUntil = world.year + 4;
     route.balance = bill(route, 100);
     a.assets = [route, asset("electric", "solar", 0)];
+    fund(world);
     staff(world);
     dispatch(world);
     expect(route.privateUntil).toBe(world.year);

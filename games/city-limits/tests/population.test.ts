@@ -320,3 +320,75 @@ describe("annual assessment", () => {
     expect(high.risk[100]).toBe(10000);
   });
 });
+
+describe("Graded coverage", () => {
+  function sample({
+    wage = 900,
+    tax = 0,
+    fare = 0,
+    employed = true,
+    air = 0,
+    noise = 0,
+    homes = [1],
+  } = {}) {
+    const world = empty();
+    const city = required(world.cities[0]);
+    open(city, homes.length);
+    const ward = required(city.wards[0]);
+    ward.air = air;
+    ward.noise = noise;
+    for (const size of homes) {
+      const h = family(world, city, Array(size).fill(40));
+      for (const person of h.members) {
+        person.job = employed ? city.id : -1;
+        person.wage = wage;
+        person.tax = tax;
+        person.commuteFare = fare;
+      }
+    }
+    demography(world, routes(world));
+    const history = required(ward.history[0]);
+    return {
+      housing: required(city.ratings[0]),
+      work: required(city.ratings[1]),
+      utilities: required(city.ratings[6]),
+      environment: required(city.ratings[8]),
+      life: required(city.ratings[11]),
+      skill: required(history[13]),
+      hired: required(history[16]),
+      exposure: required(history[8]),
+    };
+  }
+  test("counts take-home pay gradually for both work scores and skilled migration demand", () => {
+    const before = sample({ tax: 108 });
+    const above = sample({ tax: 90 });
+    expect(before.work).toBeGreaterThan(0);
+    expect(before.work).toBeLessThan(above.work);
+    expect(above.work - before.work).toBeLessThan(before.work / 10);
+    expect(before.skill).toBeLessThan(above.skill);
+    expect(before.hired).toBe(above.hired);
+    expect(sample({ tax: 90, fare: 18 })).toEqual(before);
+    expect(sample({ employed: false, wage: 9999 }).work).toBe(0);
+    expect(sample({ wage: 5000 }).work).toBe(above.work);
+  });
+  test("avoids a ward-wide environmental cliff while either kind of exposure can still hurt", () => {
+    const quiet = sample({ air: 70, noise: 20 });
+    for (const exposed of [sample({ air: 71, noise: 20 }), sample({ air: 70, noise: 21 })]) {
+      expect(exposed.environment).toBeLessThan(quiet.environment);
+      expect(exposed.environment).toBeGreaterThan(quiet.environment * 0.9);
+      expect(exposed.exposure).toBeLessThan(quiet.exposure);
+    }
+    const severe = sample({ air: 200, noise: 50 });
+    expect(severe.environment).toBe(0);
+    expect(severe.life).toBeLessThan(quiet.life);
+    expect(sample().life).toBeGreaterThan(quiet.life);
+  });
+  test("rewards enough affordable homes for the same residents without disconnecting crowded families", () => {
+    const crowded = sample({ homes: [6] });
+    const spaced = sample({ homes: [3, 3] });
+    expect(crowded.housing).toBeGreaterThan(0);
+    expect(crowded.housing).toBeLessThan(spaced.housing);
+    expect(crowded.utilities).toBe(spaced.utilities);
+    expect(crowded.work).toBe(spaced.work);
+  });
+});

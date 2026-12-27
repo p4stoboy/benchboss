@@ -93,7 +93,7 @@ export function compare(
   first: Game[],
   second: Game[],
   rounds = 4,
-  revisions: readonly [string, string] = ["1.1.0", "1.2.0"],
+  revisions: readonly [string, string] = ["1.2.0", "1.3.0"],
 ) {
   if (!revisions.every((v) => /^\d+\.\d+\.\d+$/.test(v))) throw Error("Invalid revision labels");
   const all = paired(first, second, rounds);
@@ -109,6 +109,12 @@ export function compare(
     "",
     `${revisions.join(" → ")} across ${first.length} paired matches and ${all.length} paired city histories. Each pair has the same scenario, seed and seat order. Counts include reversed seats and are correlated.`,
     "",
+    ...(revisions[0] === "1.2.0" && revisions[1] === "1.3.0"
+      ? [
+          "The standard study changes the referee and Growth policy together. See [the attribution study](ATTRIBUTION.md) for separate council comparisons.",
+          "",
+        ]
+      : []),
     "## Baseline strategies",
     "",
     `${starts} starts per script. Wins include shared first. Opponents beaten gives half credit for ties. Rank changes count paired starts in which the new placement was better, unchanged or worse. Residents are measured at year 100. Shortfalls count years with insufficient operating funds.`,
@@ -338,9 +344,9 @@ export function compare(
   return `${text.join("\n")}\n`;
 }
 
-function read(directory: string): Game[] {
+export function read(directory: string, prefix = ""): Game[] {
   return readdirSync(directory)
-    .filter((p) => p.endsWith(".jsonl"))
+    .filter((p) => p.startsWith(prefix) && p.endsWith(".jsonl"))
     .flatMap((p) =>
       readFileSync(join(directory, p), "utf8")
         .trim()

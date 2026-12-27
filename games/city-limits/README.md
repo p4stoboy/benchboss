@@ -7,11 +7,12 @@ water, power, customers and trade. All years count equally.
 - [Rules and agent inputs](RULES.md)
 - [Crime and civic response](CIVIC.md) and [private proposals](INTERESTS.md)
 - [Balance findings and reproduction](BALANCE.md)
-- [Paired results for 1.1.0 and 1.2.0](COMPARISON.md)
-- [Original scripts](RESULTS.md) and [council policies by lobby size](COUNCIL.md)
+- [Paired council results for 1.2.0 and 1.3.0](COMPARISON.md)
+- [Script and referee effects on matched starts](ATTRIBUTION.md)
+- [Silent mayors](RESULTS.md) and [council policies by lobby size](COUNCIL.md)
 
 Import `plugin` from `@benchboss/game-city-limits` or select `city-limits`
-in `@benchboss/games`. The manifest uses revision `1.2.0`, four default
+in `@benchboss/games`. The manifest uses revision `1.3.0`, four default
 seats and empty rules. Run the game tests from the repository root with
 `bun test ./games/city-limits/tests`.
 
@@ -36,7 +37,8 @@ against the simulation runner using the opposite plan submission order.
 
 The scripts under `sim/` call the game quote and the same annual transition
 directly. They bypass network, clock and frame recording to measure policy
-outcomes. They are outside the host registry. The default scripts stay
-silent and decline proposals. The optional `council` experiment in
+outcomes. They are outside the host registry. Both runs use demand-sensitive
+Growth by default. The `classic` option replays its housing-heavy policy.
+The default scripts stay silent and decline proposals. The optional `council` experiment in
 [mayors.ts](sim/mayors.ts) uses direct mail, dated contracts and diary
 entries to decide among available orders.

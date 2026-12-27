@@ -11,7 +11,7 @@ const mean = (a: Row[], f: (r: Row) => number) => a.reduce((n, r) => n + f(r), 0
 const wins = (a: Row[]) => a.filter((r) => r.rank === 1).length;
 const population = (r: Row) => required(required(r.snapshots.at(-1))[1]);
 const fixed = (x: number) => x.toFixed(2);
-function verify(game: Game) {
+export function verify(game: Game) {
   const first = required(game[0]);
   if (
     first.n !== game.length ||

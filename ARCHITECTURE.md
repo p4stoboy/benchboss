@@ -260,6 +260,13 @@ States and semantics:
   settle five fiscal, operating and demographic years per plan. `sim/` runs
   scripted century matches with rotated starting positions outside the host.
   `sim/compare.ts` pairs verified runs by scenario, seed, ordered lineup and seat.
+  `sim/run.ts` uses managed Growth by default. Classic and single-policy
+  controls change scripted orders only. The referee never reads a script name.
+  `sim/attribution.ts` pairs the same council starts across both Growth
+  scripts and both referees. It splits the interaction equally, checks
+  single-policy omissions and scores a separate set of eight-seat seeds.
+  `sim/study.sh` runs the reference schedules, archived rules and isolated
+  rule reversions in temporary copies, then checks generated reports against the reference tables.
 - `games/rps-n/src/`: simultaneous throws, aggregate points, manifest and public view.
 - `games/spy/src/`: roles, intelligence, public statements, teams, votes, missions,
   assassination, manifest and public view; rule tables support 5/7/9 seats.
@@ -318,6 +325,20 @@ States and semantics:
   reset on repair. Paid essentials generate local retail demand next year.
   Each serviced resident above 2,500 earns 50 cents of recurrent grant at
   close. Ledger counters and wear remainders start at zero.
+- City Limits counts up to four affordable housing places per occupied
+  home. Larger families remain intact and can still migrate. Livelihood
+  credit per worker rises linearly between 400 and 800 cents after tax
+  and commute. Unemployed workers earn zero. Migration uses the same range
+  for skill-specific earnings and actual hires for the outside pool.
+  Environmental credit combines two sliding scales, two parts air to one
+  part noise. Air drops from full at 40 to zero at 100, noise from full
+  at 10 to zero at 30. The same quality feeds the three-year survival
+  and migration histories.
+  The `clean` flag still reports the air 70 and noise 20 limits.
+- Occupied homes consume power and have first claim on basin water.
+  Vacancies reserve spare electrical and sanitation capacity after real
+  loads and trade, then share remaining water. They cause no generation
+  or imports. Parks, cycleways and solar need paid crews and maintenance.
 - City Limits scores a timely, reliable primary journey once per resident.
   Growth scales serviced residents by essential service coverage and recurring
   cost coverage. Rents react to accessible serviced vacancies. Recent moves
@@ -325,7 +346,7 @@ States and semantics:
   Rail links open a shared labour market after local hiring. Each actual
   commuter pays one rail fare to their home city (`ledger.railFares`, annual
   cents, starting at zero). Freight awards depend on shipped units.
-- Catalog revisions are `1.2.0` for City Limits, `1.0.0` for RPS, Spy and Chess and `3.3.0` for Battle
+- Catalog revisions are `1.3.0` for City Limits, `1.0.0` for RPS, Spy and Chess and `3.3.0` for Battle
   Royale. RPS supports 2–10 seats; Spy supports 5/7/9; Chess supports 2; Battle
   Royale supports 2–30 (default 4). Each game has one implementation; unavailable
   revisions fail, so records made under an earlier revision render from their

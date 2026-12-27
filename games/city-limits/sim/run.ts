@@ -12,11 +12,11 @@ interface Fixture {
   seed: string;
   lineup: Strategy[];
 }
-export function fixtures(rounds: number): Fixture[] {
+export function fixtures(rounds: number, firstBlock = 0): Fixture[] {
   const out: Fixture[] = [];
   // A circle schedule pairs every policy head-to-head. Larger fields use
   // balanced circular windows with a new permutation for each block.
-  for (let b = 0; b < rounds; b++) {
+  for (let b = firstBlock; b < firstBlock + rounds; b++) {
     const rotation = [...strategies];
     for (let round = 0; round < 7; round++) {
       for (let i = 0; i < 4; i++) {
@@ -61,7 +61,27 @@ export function controls(rounds: number): Fixture[] {
       out.push({ seed: `mirror:${i}:${n}`, lineup: Array(n).fill("caretaker"), variant: "mirror" });
   return out;
 }
-export function simulate({ seed, lineup, variant = "baseline" }: Fixture, withCouncil = false) {
+// These controls remove a choice after planning without freeing up the
+// slot for another purchase. All other scripts and future decisions adapt.
+export const omissions = {
+  "no-housing": { policy: "growth", ids: ["flats", "infill", "tower", "public_homes"] },
+  "no-welcome": { policy: "growth", ids: ["welcome"] },
+  "no-retrofit": { policy: "green", ids: ["retrofit"] },
+  "no-offices": { policy: "balanced", ids: ["office"] },
+  "no-care": { policy: "balanced", ids: ["clinic", "school", "childcare", "elder_care"] },
+  "no-balanced-retrofit": { policy: "balanced", ids: ["retrofit"] },
+} satisfies Record<string, { policy: Strategy; ids: string[] }>;
+type Experiment = "classic" | "managed" | keyof typeof omissions;
+function experimentFor(value: string): Experiment {
+  if (value === "classic" || value === "managed") return value;
+  if (Object.hasOwn(omissions, value)) return value as keyof typeof omissions;
+  throw Error("unknown experiment");
+}
+export function simulate(
+  { seed, lineup, variant = "baseline" }: Fixture,
+  withCouncil = false,
+  experiment: Experiment = "managed",
+) {
   const world = createWorld(
     lineup.map((_, i) => mkSeatId(i)),
     seed,
@@ -86,7 +106,7 @@ export function simulate({ seed, lineup, variant = "baseline" }: Fixture, withCo
     const plans = world.cities.map((c) => {
       const policy = required(lineup[c.id]);
       const cautious = (variant === "cautious" || variant === "faceoff") && policy === "balanced";
-      const original = strategy(world, c, policy, cautious);
+      const original = strategy(world, c, policy, cautious, experiment === "managed");
       const p = council ? respond(world, c, policy, council, original, cautious) : original;
       if (policy === "transit" && p.kind === "plan") {
         if (variant === "no-transport" || variant === "faceoff")
@@ -95,6 +115,10 @@ export function simulate({ seed, lineup, variant = "baseline" }: Fixture, withCo
               !["cycleway", "bus", "metro", "station", "rail_pact", "fare_relief"].includes(o.id),
           );
         if (variant === "no-flats") p.orders = p.orders.filter((o) => o.id !== "flats");
+      }
+      if (p.kind === "plan" && experiment !== "managed" && experiment !== "classic") {
+        const drop = omissions[experiment];
+        if (drop.policy === policy) p.orders = p.orders.filter((o) => !drop.ids.includes(o.id));
       }
       const q = quote(world, c, p);
       if (!q.ok) throw Error(`${seed}: ${q.reason}`);
@@ -177,16 +201,24 @@ if (import.meta.main) {
   const [rounds = 1, shard = 0, shards = 1] = Bun.argv.slice(2).map(Number);
   const mode = Bun.argv[6] ?? "original";
   if (!["original", "council"].includes(mode)) throw Error("unknown mayor policy mode");
+  const experiment = experimentFor(Bun.argv[7] ?? "managed");
+  const group = Bun.argv[5] ?? "baseline";
+  if (!["baseline", "controls", "faceoff", "eight", "growth", "holdout"].includes(group))
+    throw Error("unknown fixture group");
   const scheduled: Fixture[] =
-    Bun.argv[5] === "controls"
+    group === "controls"
       ? controls(rounds)
-      : Bun.argv[5] === "faceoff"
-        ? fixtures(rounds)
-            .filter((f) => f.lineup.length === 8)
-            .map((f) => ({ ...f, variant: "faceoff" }))
-        : fixtures(rounds);
+      : fixtures(rounds, group === "holdout" ? 4 : 0).flatMap((f): Fixture[] => {
+          if (group === "growth" && !f.lineup.includes("growth")) return [];
+          if (
+            (group === "eight" || group === "holdout" || group === "faceoff") &&
+            f.lineup.length !== 8
+          )
+            return [];
+          return [group === "faceoff" ? { ...f, variant: "faceoff" } : f];
+        });
   for (const [i, f] of scheduled.entries()) {
     if (i % shards !== shard) continue;
-    console.log(JSON.stringify(simulate(f, mode === "council")));
+    console.log(JSON.stringify(simulate(f, mode === "council", experiment)));
   }
 }

@@ -1,92 +1,141 @@
 # City Limits balance study
 
-**Cities rarely ran out of operating money under 1.2.0. Green and Balanced
-won 63 of 64 eight-player matches when mayors used the new options.**
-Growth finished with more residents and lost every baseline start.
+**The original Growth script finished last in all 320 council starts under
+both referees.** Its replacement won 16 under the old rules and 59 under
+the new rules. The original two leaders won 344 of 608 games together,
+down from 380. Balanced alone won more often.
 
-[Same-script comparison](COMPARISON.md) · [Original policies](RESULTS.md) ·
+[Four-way attribution and controls](ATTRIBUTION.md) ·
+[Paired council results](COMPARISON.md) · [Silent mayors](RESULTS.md) ·
 [Council policies and incidents](COUNCIL.md) · [Rules](RULES.md)
 
-## Three runs of the same century
+## What drove the difference
 
-Each run covers the same 1,080 fixtures with 5,168 city histories. The
-following totals cover the 608 baseline matches only (2,560 starts). Each
-city has 100 annual budgets. The 14 weights are identical across runs.
-Safety now reflects actual incidents as well as coverage.
+All four cells used the same council lineups, seeds, order of seats and
+100-year horizon. The only differences were the referee revision and the
+Growth policy. Each number in the first four columns counts wins over 608
+games. The last two columns split the change in wins by averaging the two
+possible orders of switching rules and script.
 
-| Measure | 1.1.0 | 1.2.0 original policies | 1.2.0 council policies |
-| --- | ---: | ---: | ---: |
-| City-years short of operating funds | 18,362 | 1,207 | 2,467 |
-| Cities below 500 residents in year 100 | 168 | 6 | 9 |
-| Cities above the starting 2,500 in year 100 | 1,401 | 2,025 | 2,006 |
-| Mean closing jobs | 887 | 1,162 | 1,160 |
-| Mean closing treasury in credits | 254.85 | 436.01 | 425.67 |
-| Wins by the top two scripts | 341 | 386 | 380 |
-| Seeds where reversing seats changed the winner, out of 304 | 106 | 58 | 67 |
+| Script | A · 1.2 classic | B · 1.2 managed | C · 1.3 classic | D · 1.3 managed | Growth script effect | Rules effect |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Balanced | 169 | 177 | 250 | 218 | −12 | +61 |
+| Green | 211 | 194 | 117 | 126 | −4 | −81 |
+| Austerity | 39 | 47 | 113 | 119 | +7 | +73 |
+| Growth | 0 | 16 | 0 | 59 | +37.5 | +21.5 |
+| Services | 125 | 126 | 46 | 33 | −6 | −86 |
+| Industry | 29 | 20 | 47 | 30 | −13 | +14 |
+| Caretaker | 10 | 7 | 25 | 21 | −3.5 | +14.5 |
+| Transit | 25 | 21 | 10 | 2 | −6 | −17 |
 
-| Script | 1.1.0 wins | Original policies | Council policies | Council wins at 8 seats |
+Growth beat 0%, 24.21%, 0% and 51.06% of opponents in A through D,
+averaging each start equally. A script change alone helped, and the new
+rules amplified it. Splitting that interaction equally assigns **37.64
+percentage points to the script and 13.42 to the referee** (74% and 26%).
+The same convention assigns 64% and 36% of the win gain. Win counts
+depend on field size and on passing the strongest rival. These shares
+describe this experiment and depend on how the interaction is assigned.
+
+### Why the original leaders won
+
+The 64 eight-seat council matches contain all eight policies in every game.
+Score differences below are mean contributions out of 100, calculated
+from the 14 weighted ratings. To test a policy, we also removed selected
+orders from just one script for a full century under 1.2.0. The script
+could adapt on later turns. It got no replacement order on the same turn.
+
+- **Green** led Growth by 4.69 points. Education contributed 1.34,
+  environment 1.00, culture 0.88 and life expectancy 0.26. Green averaged
+  six retrofits. Removing them cut its wins from 42 to 9 and its mean
+  score by 0.78. The old air and noise limits could remove a ward's
+  entire environmental credit, also affecting survival and migration.
+  Parks, solar and cycleways delivered capacity without ongoing cost.
+- **Balanced** led by 4.45 points, including education 0.97, serviced
+  growth 0.93, affordable housing 0.90 and livelihoods 0.60. Dropping new
+  clinics, schools, childcare and elder care together cost 1.23 points
+  and all 21 wins. Dropping retrofits left ten wins. Dropping offices
+  increased wins to 27 despite losing 703 more residents to other cities
+  on average. Keeping residents served mattered more than office volume.
+- **Growth** ordered capacity for 1,184 homes on average, recruited every
+  turn and built no schools, clinics, offices, police or fire stations.
+  It gained 4,021 residents net from outside and lost 3,992 net to rivals.
+  These are flows over a century, including repeat moves. Dropping housing
+  orders alone gained 1.93 points and reversed the net intercity loss.
+  Dropping recruitment alone gained 0.35 points. Neither won a match.
+  Unused housing and new arrivals did little for the other 13 outcomes.
+
+### What changed
+
+- **Managed Growth** keeps the opening bond and 8% income tax. It targets
+  recruitment at affordable wards with reliable services, builds
+  housing where rents support it and the existing supply has utilities,
+  and mixes jobs, schools, healthcare and emergency services into its
+  construction choices. It holds back five credits when quoting discretionary works.
+  It targets Energy, Planning, Logistics and Efficiency. The other seven
+  policies are unchanged. In eight-seat games it ordered 289 housing
+  places on average, finished with 3,281 residents instead of 2,984 and
+  lost 283 net to rivals. Its score rose from 71.60 to 76.10.
+- **Referee 1.3.0** phases in livelihood credit from 400 to 800 cents of
+  take-home pay. A worker netting 792 cents earns 98% instead of zero.
+  Air and noise have separate graduated scales. Housing credit counts
+  up to four affordable places per home. Residents get water before
+  vacancies. Empty homes reserve spare power after trade without triggering
+  fuel use or imports. Parks, cycleways and solar require crews and
+  maintenance. All 14 weights, the outside pool, migration freedom and
+  the 100-year scoring window are unchanged. Every mayor follows the same rules.
+- **Eight-seat results.** Green and Balanced went from 63 combined wins
+  to 46. Balanced won 36, Austerity 11, Green 10 and Growth 7. Neither
+  change alone earned Growth a win at eight seats. Its 16 wins with only
+  the script change were all in two- or three-player games.
+- **Fresh seeds.** We selected the changes using the original fixtures,
+  then ran all four cells on 16 additional eight-seat seeds in both
+  directions. Growth's mean rank moved from 7.97 to 4.03, close to the
+  original improvement from 8.00 to 3.97. It won just 1 of 32 and
+  Balanced won 24. First-place rates are sensitive to the seed set.
+  Reversing seats on the original 304 council seeds changed the winner
+  119 times under D, up from 67 under A.
+
+### Which rules mattered at eight seats
+
+Starting with D, we restored each old rule separately and replayed all
+64 starts. The [rule table](ATTRIBUTION.md#restoring-one-old-mechanic-at-a-time)
+shows the largest change in Growth's rank came from restoring the
+environmental cutoff. Its mean finish slipped from 3.97 to 7.02 and
+Green went from 10 wins to 24. Restoring only the pay threshold pushed
+Growth to 5.52. Either cutoff alone erased all seven Growth wins.
+
+Restoring unlimited housing credit raised Balanced from 36 to 46 wins.
+Free operation for parks, solar and cycleways raised Green from 10 to 18
+and Balanced from 36 to 44, and erased Austerity's 11 wins. Restoring old
+utility allocation left Growth with two wins. These effects overlap because
+mayors, hiring and household moves respond to the altered city each year.
+
+## Repeating the two full studies
+
+Each column covers the 608 baseline games within a complete 1,080-game
+study. Silent mayors decline proposals. The [council policies](sim/mayors.ts)
+use mail, private offers, diaries and outreach. Both variants simulate
+crime and fire. A revision comparison here includes the new Growth script.
+
+| Baseline result | Silent 1.2 | Silent 1.3 | Council 1.2 | Council 1.3 |
 | --- | ---: | ---: | ---: | ---: |
-| Green | 83 | 233 | 211 | 42 |
-| Balanced | 24 | 153 | 169 | 21 |
-| Services | 180 | 125 | 125 | 0 |
-| Austerity | 161 | 39 | 39 | 1 |
-| Industry | 47 | 29 | 29 | 0 |
-| Transit | 69 | 20 | 25 | 0 |
-| Caretaker | 39 | 8 | 10 | 0 |
-| Growth | 5 | 1 | 0 | 0 |
+| Growth wins | 1 | 42 | 0 | 59 |
+| Green and Balanced wins | 386 | 371 | 380 | 344 |
+| City-years short of operating funds | 1,207 | 535 | 2,467 | 1,289 |
+| Cities below 500 residents at year 100 | 6 | 8 | 9 | 10 |
+| Cities above the starting 2,500 | 2,025 | 2,028 | 2,006 | 2,032 |
+| Mean closing jobs | 1,162 | 1,124 | 1,160 | 1,122 |
+| Mean closing treasury in credits | 436.01 | 357.48 | 425.67 | 349.33 |
 
-### What changed in the city accounts
-
-- **Operating costs.** Automatic funding and hiring protect shared starter
-  crews before expansions. Some infrastructure uses fewer workers and lower
-  upkeep. Partial wear accumulates and closed facilities release their
-  operating reserves. With the original policies, Balanced fell from 25.40
-  shortfall years per city to zero. In the council run it averaged 0.10.
-  None of its 320 starts ended below 500 people in either new run. In 1.1.0
-  that happened 115 times.
-- **Demand.** A share of paid necessities returns to local shops. Housed,
-  connected residents above the founding population attract additional
-  recurring funds. With council policies, Growth averaged 2,772 residents
-  and 1,037 jobs in year 100, up from 2,045 and 679. It exceeded the starting
-  population in 250 of 320 starts. It closed the century with 131,376 open
-  property cases across those starts, about 60% of the regional backlog.
-  Its education and culture ratings averaged 78.4% and 54.8%. Green averaged
-  93.3% and 72.2% on those outcomes.
-- **Fiscal pressure.** Services accounted for 2,434 of 2,467 shortfall
-  years with council policies. Five other active strategies never had a
-  shortfall. Even the original-policy control finished with much larger
-  cash reserves. The results suggest a risk of making money too abundant.
-- **Competition.** In eight-player fields the more cautious version of
-  Balanced went from 39 wins versus 1 for standard Balanced under 1.1.0 to
-  19 versus 21 with council policies. In the latter run removing Transit’s
-  new transport orders reduced its mean score by 0.22 points. Removing
-  flats still raised it by 0.67 points. Neither variant won at eight seats.
-  Among eight identical caretakers the mean winner-to-last score gap grew
-  from 1.07 to 3.69. Seed and seat effects still matter.
-
-### What mayors actually did
-
-The original scripts remain silent, decline proposals and use no outreach.
-In both 1.2.0 runs, the referee settles [crime and fire](CIVIC.md) each
-year. In the additional [council policy run](sim/mayors.ts), active mayors
-publish local figures and log case counts, treasury and sponsor in their
-diaries. Services, Balanced and Transit write to their adjacent seat.
-Recipients can add matching offers to their plans. Services, Green and
-Balanced compare current open cases with their last diary entry and try
-outreach in the worst ward when the backlog rises. Each active policy can
-accept [private proposals](INTERESTS.md) based on sponsor, city and strategy.
-
-Across baseline matches the referee delivered 17,760 letters, recorded
-44,800 diary entries and settled 9,125 of 38,366 private proposals. Outreach
-ran for 38,890 city-years. Police closed 7,054,969 of 7,274,292 property
-reports. Fire crews contained 886,672 of 979,477 fires. The case counts
-reconcile in each history. The 48 all-caretaker fixtures have identical
-economic and population outcomes in both 1.2.0 runs.
-
-The first comparison changes all referee rules together. The second adds
-several optional decisions together. Neither isolates one mechanism. These
-are scripted choices with invented game rates. They do not estimate how
-human or model mayors would negotiate, or how real cities behave.
+**Remaining risks.** Balanced is still the strongest script. Transit won
+only two games and Services accounted for 1,281 of the 1,289 shortfall
+years. Austerity won 119 games despite finishing below the starting
+population on average. The study tests fixed strategies with invented
+rates. It does not establish equal competitive viability or predict
+human or model play. In the [policy controls](COMPARISON.md#paired-policy-controls),
+removing Transit's transport orders still cost it 0.17 points at eight
+seats, while removing its flats gained 0.20. The cautious Balanced variant
+won 28 of 64 instead of 36.
 
 ## Experiment design
 
@@ -96,8 +145,8 @@ borrows and promotes relocation. Industry pursues exports and production.
 Green prioritises clean power, retrofits and parks. Services funds welfare
 and facilities. Transit combines transport and housing. Balanced mixes works
 and partnerships. They all use automatic department shares and only propose
-orders that pass the opening quote. The original scripts exercised 44 distinct
-order IDs and the council run exercised 45 of the 60 available in 1.2.0.
+orders that pass the opening quote. The silent scripts exercised 43 distinct
+order IDs and the council run exercised 44 of the 60 available in 1.3.0.
 No model agents or live API calls were used.
 
 - Baseline uses four complete two-player round robins and four circular
@@ -121,42 +170,19 @@ No model agents or live API calls were used.
   can still leave unspent funds at closing. Each snapshot stores year,
   population, jobs, outside headcount, score so far and treasury credits.
 
-## Reproduce all three runs
+## Reproduction
 
-Use Bun at the repository root with workspace dependencies installed.
-Extract only the historical runner and source so archived tests stay out
-of discovery. Adjust the eight parallel workers to suit the machine.
+Run `bash games/city-limits/sim/study.sh` from the repository root with Bun,
+workspace dependencies and Git history available. The [runner](sim/study.sh)
+uses eight workers by default. Set `WORKERS` to a value from 1 to 32. It
+checks both archived 1.2.0 reports against the classic script, rebuilds
+the 1.3.0 reports, and checks the paired and attribution tables with
+`diff`. Temporary referees and raw results go under `dist/`.
 
-```sh
-set -eu
-mkdir -p dist
-study=$(mktemp -d dist/city-limits-study.XXXXXXXX)
-mkdir "$study/original" "$study/before" "$study/after" "$study/council"
-git archive d60474a games/city-limits/src games/city-limits/sim games/city-limits/RESULTS.md | tar -x -C "$study/original"
-run_study() {
-  for variant in baseline controls faceoff
-  do
-    seq 0 7 | xargs -P 8 -n 1 sh -c '
-      bun "$1/sim/run.ts" 4 "$5" 8 "$3" "$4" > "$2/$3-$5.jsonl"
-    ' runner "$1" "$2" "$variant" "$3"
-  done
-}
-run_study "$study/original/games/city-limits" "$study/before" original
-run_study games/city-limits "$study/after" original
-run_study games/city-limits "$study/council" council
-for mode in before after council
-do
-  bun games/city-limits/sim/report.ts 4 "$study/$mode"/*.jsonl > "$study/$mode.md"
-done
-diff -u "$study/original/games/city-limits/RESULTS.md" "$study/before.md"
-diff -u games/city-limits/RESULTS.md "$study/after.md"
-diff -u games/city-limits/COUNCIL.md "$study/council.md"
-bun games/city-limits/sim/compare.ts "$study/before" "$study/after" > "$study/paired.md"
-diff -u games/city-limits/COMPARISON.md "$study/paired.md"
-bun games/city-limits/sim/compare.ts "$study/before" "$study/council" > "$study/with-council.md"
-```
-
-[The comparison](sim/compare.ts) validates population totals, scores,
-placements and fixture completeness for each run before pairing the same
-scenario, seed, ordered lineup and seat. The full lineup matters because
-reversing an odd-sized field leaves the middle mayor in the same seat.
+[Comparison](sim/compare.ts) checks complete schedules and pairs the
+scenario, seed, ordered lineup and seat. [Attribution](sim/attribution.ts)
+requires every Growth start in each cell. B and C rerun all 320 affected
+games. Their other 288 results come from A and D respectively because
+those lineups have no Growth player. Six order removals and five separate
+rule reversions each rerun all 64 eight-seat starts. The extra seed check
+uses blocks 4 and 5 after the original blocks 0 through 3.

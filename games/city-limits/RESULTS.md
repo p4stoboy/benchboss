@@ -10,46 +10,46 @@ See [the experiment](BALANCE.md) for strategy definitions, limitations and inter
 
 | Script | Starts | Wins | Mean score | Opponents beaten | Final residents | Years short of funds |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| green | 320 | 233 | 75.67 | 89.53% | 2679 | 0.00 |
-| balanced | 320 | 153 | 75.96 | 84.69% | 3322 | 0.00 |
-| services | 320 | 125 | 75.05 | 77.56% | 2872 | 3.77 |
-| austerity | 320 | 39 | 74.28 | 57.01% | 2438 | 0.00 |
-| industry | 320 | 29 | 75.00 | 34.55% | 3378 | 0.00 |
-| transit | 320 | 20 | 74.22 | 33.89% | 2903 | 0.00 |
-| caretaker | 320 | 8 | 73.29 | 22.35% | 2434 | 0.00 |
-| growth | 320 | 1 | 70.98 | 0.42% | 2764 | 0.00 |
+| balanced | 320 | 244 | 76.66 | 89.54% | 3202 | 0.00 |
+| green | 320 | 127 | 75.82 | 79.35% | 2587 | 0.00 |
+| austerity | 320 | 103 | 75.38 | 70.65% | 2411 | 0.00 |
+| growth | 320 | 42 | 75.30 | 46.02% | 3005 | 0.00 |
+| services | 320 | 39 | 75.42 | 35.13% | 2987 | 1.67 |
+| caretaker | 320 | 28 | 74.64 | 29.99% | 2343 | 0.00 |
+| industry | 320 | 23 | 76.49 | 42.83% | 3039 | 0.00 |
+| transit | 320 | 2 | 75.28 | 6.49% | 2920 | 0.00 |
 
 ## Wins by player count
 
 | Script | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| green | 45 | 17 | 20 | 23 | 30 | 45 | 53 |
-| balanced | 44 | 18 | 21 | 20 | 23 | 16 | 11 |
-| services | 50 | 21 | 20 | 20 | 11 | 3 | 0 |
-| austerity | 31 | 4 | 3 | 1 | 0 | 0 | 0 |
-| industry | 25 | 4 | 0 | 0 | 0 | 0 | 0 |
-| transit | 20 | 0 | 0 | 0 | 0 | 0 | 0 |
-| caretaker | 8 | 0 | 0 | 0 | 0 | 0 | 0 |
-| growth | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| balanced | 46 | 18 | 26 | 31 | 36 | 41 | 46 |
+| green | 43 | 15 | 12 | 18 | 18 | 13 | 8 |
+| austerity | 42 | 13 | 19 | 10 | 5 | 5 | 9 |
+| growth | 26 | 6 | 5 | 1 | 2 | 1 | 1 |
+| services | 24 | 7 | 0 | 3 | 1 | 4 | 0 |
+| caretaker | 20 | 4 | 2 | 1 | 1 | 0 | 0 |
+| industry | 21 | 1 | 0 | 0 | 1 | 0 | 0 |
+| transit | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Starts per script | 56 | 24 | 32 | 40 | 48 | 56 | 64 |
 
 ## Same-seed controls
 
 | Change | Seats | Pairs | Wins before | Wins after | Mean score change | Improved |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| no-transport | 2 | 56 | 20 | 21 | -0.17 | 21 |
-| no-transport | 8 | 64 | 0 | 0 | -0.29 | 18 |
-| no-flats | 2 | 56 | 20 | 25 | 1.26 | 53 |
-| no-flats | 8 | 64 | 0 | 0 | 0.55 | 56 |
-| cautious | 2 | 56 | 44 | 42 | -0.83 | 10 |
-| cautious | 8 | 64 | 11 | 12 | -0.46 | 20 |
+| no-transport | 2 | 56 | 2 | 1 | 0.02 | 30 |
+| no-transport | 8 | 64 | 0 | 0 | -0.19 | 28 |
+| no-flats | 2 | 56 | 2 | 5 | 0.15 | 38 |
+| no-flats | 8 | 64 | 0 | 0 | 0.27 | 51 |
+| cautious | 2 | 56 | 46 | 48 | -0.71 | 16 |
+| cautious | 8 | 64 | 46 | 17 | -0.52 | 15 |
 
-In 64 eight-player matches combining no-transport with cautious, the transit script without transport won 0. The cautious balanced script won 17.
+In 64 eight-player matches combining no-transport with cautious, the transit script without transport won 0. The cautious balanced script won 23.
 
 ## All-caretaker controls
 
 | Seats | Seeds | Mean score | Mean gross direct moves per city | Mean winner to last gap |
 | --- | ---: | ---: | ---: | ---: |
-| 2 | 16 | 69.72 | 9303 | 0.93 |
-| 4 | 16 | 69.69 | 11577 | 1.60 |
-| 8 | 16 | 69.29 | 13276 | 3.69 |
+| 2 | 16 | 70.86 | 9238 | 0.66 |
+| 4 | 16 | 70.40 | 11592 | 1.73 |
+| 8 | 16 | 69.83 | 13675 | 3.47 |

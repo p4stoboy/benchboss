@@ -349,6 +349,8 @@ interface Address {
 interface Grid {
   city: City;
   tiers: Load[][][];
+  vacancies: Load[][];
+  backupLeft: number[];
   addresses: Address[];
   gas: Asset[];
   solar: Asset[];
@@ -370,7 +372,12 @@ function emergency(city: City, ward: number, kind: string) {
 // Insert occupied homes before vacancies. Each residential class has stable
 // address order shared by grid, generation, clean water and sanitation.
 function prepareGrid(world: World, city: City): Grid {
-  const tiers = Array.from({ length: 8 }, () => city.wards.map((): Load[] => []));
+  // Only occupied addresses request power, trade it or run generators.
+  // Vacancies reserve spare connections after metered loads. Drinking water
+  // goes to households before any powered, sewer-connected vacancy can claim it.
+  const tierLoads = () => city.wards.map((): Load[] => []);
+  const tiers = Array.from({ length: 7 }, tierLoads);
+  const vacancies = tierLoads();
   const addresses = city.wards.map(
     (w): Address => ({
       occupiedPublic: 0,
@@ -386,6 +393,8 @@ function prepareGrid(world: World, city: City): Grid {
   const grid: Grid = {
     city,
     tiers,
+    vacancies,
+    backupLeft: backup,
     addresses,
     gas: [],
     solar: [],
@@ -398,14 +407,15 @@ function prepareGrid(world: World, city: City): Grid {
     rank: draw(world.seed, world.year, 3, city.id),
   };
   function request(
-    tier: number,
+    tier: number | "vacant",
     ward: number,
     count: number,
     weight: number,
     deliver: Load["deliver"],
   ) {
-    if (count)
-      required(required(tiers[tier])[ward]).push({ quantity: count, received: 0, weight, deliver });
+    if (!count) return;
+    const loads = tier === "vacant" ? vacancies : required(tiers[tier]);
+    required(loads[ward]).push({ quantity: count, received: 0, weight, deliver });
   }
   const connectors = [0, 0, 0, 0];
   const flats = [0, 0, 0, 0];
@@ -491,7 +501,7 @@ function prepareGrid(world: World, city: City): Grid {
     const at = required(addresses[w.id]);
     let remaining = required(connectors[w.id]);
     let ordinary = required(flats[w.id]);
-    function homes(tier: number, supported: number, market: number) {
+    function homes(tier: number | "vacant", supported: number, market: number) {
       const supply = Math.min(supported, remaining);
       remaining -= supply;
       request(tier, w.id, supply, 1, (n) => {
@@ -509,7 +519,7 @@ function prepareGrid(world: World, city: City): Grid {
       });
     }
     homes(2, at.occupiedPublic, at.occupiedMarket);
-    homes(7, w.supported - at.occupiedPublic, w.market - at.occupiedMarket);
+    homes("vacant", w.supported - at.occupiedPublic, w.market - at.occupiedMarket);
   }
   for (const tier of tiers) {
     for (const [ward, loads] of tier.entries()) {
@@ -549,40 +559,44 @@ function trade(grids: Grid[]) {
   }
 }
 
+function allocate(tier: Load[][], year: number, supply: number, full: boolean) {
+  let left = supply;
+  if (full) {
+    for (const loads of tier)
+      for (const load of loads) {
+        left -= (load.quantity - load.received) * load.weight;
+        load.received = load.quantity;
+      }
+  } else {
+    const cursor = [0, 0, 0, 0];
+    let changed = true;
+    while (left > 0 && changed) {
+      changed = false;
+      for (let i = 0; i < 4 && left; i++) {
+        const ward = (year + i) % 4;
+        const loads = required(tier[ward]);
+        while (required(cursor[ward]) < loads.length) {
+          const load = required(loads[required(cursor[ward])]);
+          if (load.received < load.quantity && left >= load.weight) {
+            load.received++;
+            left -= load.weight;
+            changed = true;
+            break;
+          }
+          cursor[ward] = required(cursor[ward]) + 1;
+        }
+      }
+    }
+  }
+  for (const loads of tier) for (const load of loads) load.deliver(load.received);
+  return left;
+}
+
 function power(grid: Grid, year: number) {
   const { city, requested, backup, available, sold, imported } = grid;
   let left = available + imported - sold;
   const full = left >= requested;
-  for (const tier of grid.tiers) {
-    if (full) {
-      for (const loads of tier)
-        for (const load of loads) {
-          left -= (load.quantity - load.received) * load.weight;
-          load.received = load.quantity;
-        }
-    } else {
-      const cursor = [0, 0, 0, 0];
-      let changed = true;
-      while (left > 0 && changed) {
-        changed = false;
-        for (let i = 0; i < 4 && left; i++) {
-          const ward = (year + i) % 4;
-          const loads = required(tier[ward]);
-          while (required(cursor[ward]) < loads.length) {
-            const load = required(loads[required(cursor[ward])]);
-            if (load.received < load.quantity && left >= load.weight) {
-              load.received++;
-              left -= load.weight;
-              changed = true;
-              break;
-            }
-            cursor[ward] = required(cursor[ward]) + 1;
-          }
-        }
-      }
-    }
-    for (const loads of tier) for (const load of loads) load.deliver(load.received);
-  }
+  for (const tier of grid.tiers) left = allocate(tier, year, left, full);
   city.ledger.demand = requested + backup;
   city.ledger.power = available + imported - sold - left + backup;
   // A stranded import left over after tower pairing cannot reduce local generation below zero.
@@ -596,11 +610,28 @@ function power(grid: Grid, year: number) {
     if (a.kind === "waterworks") at.water += a.slots;
     if (a.kind === "sewers") at.sewers += a.slots;
   }
+
+  // Check spare generation separately, so a promise to a future tenant
+  // cannot trigger imports or create fuel consumption this year.
+  let standby = 0;
+  for (const [ward, loads] of grid.vacancies.entries()) {
+    const at = required(grid.addresses[ward]);
+    const occupied = at.occupiedPublic + at.occupiedMarket;
+    let rooms = Math.max(0, Math.min(at.water + at.delivery, at.sewers) - occupied);
+    let spare = required(grid.backupLeft[ward]);
+    for (const load of loads) {
+      load.quantity = Math.min(load.quantity, rooms);
+      rooms -= load.quantity;
+      load.received = Math.min(load.quantity, Math.floor(spare / load.weight));
+      spare -= load.received * load.weight;
+      standby += (load.quantity - load.received) * load.weight;
+    }
+  }
+  allocate(grid.vacancies, year, left, left >= standby);
 }
 
-function connect(grid: Grid, w: Ward, fromBasin: number) {
+function connect(grid: Grid, w: Ward, water: number) {
   const at = required(grid.addresses[w.id]);
-  const water = Math.min(w.market + w.supported, fromBasin + at.delivery);
   grid.city.ledger.water += water;
   let sanitary = Math.min(at.sewers, water);
   w.servicedPublic = 0;
@@ -614,8 +645,8 @@ function connect(grid: Grid, w: Ward, fromBasin: number) {
   };
   serve("Public", at.occupiedPublic);
   serve("Market", at.occupiedMarket);
-  serve("Public", w.supported - at.occupiedPublic);
-  serve("Market", w.market - at.occupiedMarket);
+  serve("Public", at.poweredPublic);
+  serve("Market", at.poweredMarket);
   const all = at.occupiedPublic + at.occupiedMarket;
   const everyone =
     w.servicedPublic >= at.occupiedPublic && w.servicedMarket >= at.occupiedMarket && water >= all;
@@ -645,19 +676,42 @@ export function dispatch(world: World) {
   const grids = world.cities.map((city) => prepareGrid(world, city));
   trade(grids);
   const claims: number[] = [];
+  const reserves: number[] = [];
+  const delivered: number[] = [];
   for (const grid of grids) {
     power(grid, world.year);
-    for (const w of grid.city.wards) {
-      const at = required(grid.addresses[w.id]);
-      claims.push(Math.max(0, Math.min(at.water, w.market + w.supported - at.delivery)));
+    for (const at of grid.addresses) {
+      const occupied = at.occupiedPublic + at.occupiedMarket;
+      const vacant =
+        Math.max(0, at.poweredPublic - at.occupiedPublic) +
+        Math.max(0, at.poweredMarket - at.occupiedMarket);
+      const local = Math.min(at.delivery, occupied + vacant);
+      const demand = Math.min(at.water, Math.max(0, occupied - local));
+      delivered.push(local);
+      claims.push(demand);
+      reserves.push(Math.min(at.water, occupied + vacant - local) - demand);
     }
   }
-  const total = claims.reduce((a, b) => a + b, 0);
-  const basin = 1120 * grids.length;
-  const water = total <= basin ? claims : split(basin, claims);
+  let basin = 1120 * grids.length;
+  function ration(requests: number[]) {
+    const total = requests.reduce((sum, count) => sum + count, 0);
+    const supply = Math.min(total, basin);
+    basin -= supply;
+    return total === supply ? requests : split(supply, requests);
+  }
+  const drinking = ration(claims);
+  const standby = ration(reserves);
+  let index = 0;
   for (const grid of grids) {
     grid.city.ledger.water = 0;
-    for (const w of grid.city.wards) connect(grid, w, required(water[grid.city.id * 4 + w.id]));
+    for (const w of grid.city.wards) {
+      connect(
+        grid,
+        w,
+        required(delivered[index]) + required(drinking[index]) + required(standby[index]),
+      );
+      index++;
+    }
   }
 }
 
