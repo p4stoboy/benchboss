@@ -53,7 +53,7 @@ function study(name: Strategy, target: number, schedule = fixtures(4)): Game[] {
 }
 
 const reruns = (games: Game[]) =>
-  games.filter((g) => g.some((r) => ["transit", "growth", "industry"].includes(r.strategy)));
+  games.filter((g) => g.some((r) => r.strategy === "balanced" || r.strategy === "services"));
 
 const eight = fixtures(4).filter((f) => f.lineup.length === 8);
 const withoutTransport = (score: number): Game[] =>
@@ -79,32 +79,69 @@ describe("Council attribution", () => {
     data.shipped = 1;
     expect(report).toThrow("operating sample");
     data.factory = data.filled = 1;
+    data.unstaffedSpend = 100;
+    expect(report).toThrow("operating sample");
+    data.unstaffedSites = 1;
+    expect(report).toThrow("operating sample");
+    data.fundedSites = 1;
     expect(report()).toContain("Operating measurements");
   });
   it("reports every strategy and splits an interaction evenly across the two changes", () => {
     const result = attribution(
-      study("transit", 45),
-      reruns(study("transit", 50)),
-      reruns(study("transit", 51)),
-      study("transit", 55),
+      study("balanced", 45),
+      reruns(study("balanced", 50)),
+      reruns(study("balanced", 51)),
+      study("balanced", 55),
     );
     for (const name of strategies) expect(result).toContain(`| ${name} |`);
     // Tying all rivals counts as a shared win but beats only half the field.
-    expect(result).toContain("| transit | 0 | 320 | 320 | 320 | 160 | 160 | -320 | 320 |");
+    expect(result).toContain("| balanced | 0 | 320 | 320 | 320 | 160 | 160 | -320 | 320 |");
     expect(result).toContain(
-      "| transit | 0.00 | 50.00 | 100.00 | 100.00 | 25.00 | 75.00 | -50.00 | 100.00 |",
+      "| balanced | 0.00 | 50.00 | 100.00 | 100.00 | 25.00 | 75.00 | -50.00 | 100.00 |",
     );
     expect(result).toContain(
-      "| transit | -5.00 | 0.00 | 1.00 | 5.00 | 4.50 | 5.50 | -1.00 | 10.00 |",
+      "| balanced | -5.00 | 0.00 | 1.00 | 5.00 | 4.50 | 5.50 | -1.00 | 10.00 |",
     );
   });
-  it("reuses the proper same-referee outcomes where all three updated mayors are absent", () => {
-    const ahead = study("balanced", 55);
-    const behind = study("balanced", 45);
+  it("reuses same-referee outcomes when neither Balanced nor Services plays, even with Transit", () => {
+    const ahead = study("transit", 55);
+    const behind = study("transit", 45);
     const result = attribution(ahead, reruns(behind), reruns(ahead), behind);
-    // Balanced starts in 42 fields without a changed strategy, none at eight seats.
-    expect(result).toContain("| balanced | 320 | 42 | 278 | 0 | -278 | -42 | 0 | -320 |");
-    expect(result).toContain("| balanced | 64 | 0 | 64 | 0 | -64 | 0 | 0 | -64 |");
+    // Transit starts in 50 fields without a changed strategy, none at eight seats.
+    expect(result).toContain("| transit | 320 | 50 | 270 | 0 | -270 | -50 | 0 | -320 |");
+    expect(result).toContain("| transit | 64 | 0 | 64 | 0 | -64 | 0 | 0 | -64 |");
+  });
+  it("compares Transit with each rival only in shared games and weights each outcome in points", () => {
+    // Neither rival's high scores in Transit-free fields should enter the margin.
+    const withTransit = fixtures(4).filter((f) => f.lineup.includes("transit"));
+    const without = fixtures(4).filter((f) => !f.lineup.includes("transit"));
+    const a = study("balanced", 45, withTransit).concat(study("balanced", 90, without));
+    const d = study("services", 55, withTransit).concat(study("services", 90, without));
+    const move = outcomes.indexOf("Mobility");
+    const money = outcomes.indexOf("Finances");
+    // An offsetting change should leave total score and ties unchanged.
+    for (const game of a) {
+      const services = game.find((r) => r.strategy === "services");
+      if (!services) continue;
+      services.ratings[move] = 50 - required(weights[money]);
+      services.ratings[money] = 50 + required(weights[move]);
+    }
+    const report = attribution(a, reruns(a), reruns(d), d);
+    expect(report).toContain("| Shared starts | 208 | 208 | 216 | 216 |");
+    expect(report).toContain("| Transit ahead | 208 | 0 | 0 | 0 |");
+    expect(report).toContain("| Ties | 0 | 208 | 216 | 0 |");
+    expect(report).toContain("| Mean margin | 5.00 | 0.00 | 0.00 | -5.00 |");
+    const points = (label: string) => {
+      const row = required(report.split("\n").find((line) => line.startsWith(`| ${label} |`)));
+      return row.split("|").slice(2, 6).map(Number);
+    };
+    const mobility = points("Mobility");
+    expect(required(mobility[2])).toBeGreaterThan(0);
+    expect(points("Finances")[2]).toBe(-required(mobility[2]));
+    const components = outcomes.map(points);
+    for (const [i, total] of points("Mean margin").entries()) {
+      expect(components.reduce((sum, row) => sum + required(row[i]), 0)).toBeCloseTo(total);
+    }
   });
   it("weights starts equally, separates the eight-seat subset and ignores control rows and file order", () => {
     const games = study("services", 40)
@@ -137,6 +174,52 @@ describe("Council attribution", () => {
     expect(() => report(games.filter((g) => g.length === 8).slice(0, 32))).toThrow("Missing D");
     expect(() => report(extra.slice(1))).toThrow("Expected");
   });
+  it("pairs holdout transport controls with their own seeds and checks the actual orders", () => {
+    const base = study("transit", 50);
+    const selected = reruns(base);
+    const games = base.concat(withoutTransport(50));
+    const held = study(
+      "transit",
+      55,
+      fixtures(2, 4).filter((f) => f.lineup.length === 8),
+    );
+    const control: Game[] = held.map((g) => g.map((r) => ({ ...r, variant: "no-transport" })));
+    const report = () =>
+      attribution(games, selected, selected, games, [held, held, held, held], (name) => {
+        if (name.startsWith("holdout-omitted/")) return control;
+        if (name.endsWith("-no-transport")) return withoutTransport(50);
+        return base.filter((g) => g.length === 8);
+      });
+    expect(report()).toContain("| D | 32 → 32 | 55.00 → 55.00 | 0.00 |");
+    const actions = required(
+      required(required(control[0]).find((r) => r.strategy === "transit")).actions,
+    );
+    actions.bus = 1;
+    expect(report).toThrow("Unexpected order");
+    actions.bus = 0;
+    for (const row of required(control[0])) row.seed = required(required(base[0])[0]).seed;
+    expect(report).toThrow("Missing holdout-omitted");
+  });
+  it("compares each isolated rule with A and C and rejects foreign or mixed probe rows", () => {
+    const a = study("transit", 45);
+    const c = study("transit", 50);
+    const d = study("transit", 55);
+    const omitted = withoutTransport(55);
+    const cases = study("transit", 55, eight);
+    const college = study("industry", 55, eight).reverse();
+    const report = () =>
+      attribution(a.concat(omitted), reruns(a), reruns(c), d.concat(omitted), undefined, (name) => {
+        if (name === "college") return college;
+        if (name.endsWith("-no-transport")) return omitted;
+        return cases;
+      });
+    expect(report()).toContain("| transit | 0 · 0.00% | 0 · 42.86% | 64 · 100.00% | 64 · 50.00% |");
+    college.push(required(omitted[0]));
+    expect(report).toThrow("Unexpected variant in college");
+    college.pop();
+    for (const r of required(cases[0])) r.seed = "other";
+    expect(report).toThrow("Missing safety");
+  });
   it("checks omitted orders and requires the complete eight-seat probe schedule", () => {
     const base = study("transit", 45);
     const affected = reruns(base);
@@ -146,12 +229,19 @@ describe("Council attribution", () => {
       attribution(complete, affected, affected, complete, undefined, (name) =>
         name.endsWith("-no-transport") ? withoutTransport(55) : cases,
       );
-    expect(report()).toContain("| transit | bus | 0 → 64 | 0.00% → 100.00% | 10.00 |");
-    const actions = required(
-      required(required(cases[0]).find((r) => r.strategy === "transit")).actions,
-    );
-    actions.bus = 1;
-    expect(report).toThrow("Unexpected order in skip-bus");
+    expect(report()).toContain("| transit | park | 0 → 64 | 0.00% → 100.00% | 10.00 |");
+    for (const [mayor, order, probe] of [
+      ["transit", "park", "omit-transit-parks"],
+      ["balanced", "station", "omit-balanced-rail"],
+      ["services", "community_outreach", "omit-services-outreach"],
+    ] as const) {
+      const actions = required(
+        required(required(cases[0]).find((r) => r.strategy === mayor)).actions,
+      );
+      actions[order] = 1;
+      expect(report).toThrow(`Unexpected order in ${probe}`);
+      delete actions[order];
+    }
     cases.pop();
     expect(report).toThrow("Expected 64");
   });
@@ -165,13 +255,13 @@ describe("Council attribution", () => {
       (name) => {
         if (name === "B-no-transport") return withoutTransport(55).reverse();
         if (name === "C-no-transport") return withoutTransport(46);
-        if (name === "growth-alone") return study("growth", 55, eight);
-        if (name === "industry-alone") return study("industry", 55, eight);
+        if (name === "balanced-alone") return study("balanced", 55, eight);
+        if (name === "services-alone") return study("services", 55, eight);
         return study("transit", 55, eight);
       },
     );
-    expect(result).toContain("| Growth only | 0 · 42.86% | 64 · 100.00% | 0 · 42.86% |");
-    expect(result).toContain("| Industry only | 0 · 42.86% | 0 · 42.86% | 64 · 100.00% |");
+    expect(result).toContain("| Balanced only | 0 · 42.86% | 64 · 100.00% | 0 · 42.86% |");
+    expect(result).toContain("| Services only | 0 · 42.86% | 0 · 42.86% | 64 · 100.00% |");
     expect(result).toContain("| A | 0 → 64 | 45.00 → 55.00 | 10.00 |");
     expect(result).toContain("| D | 64 → 0 | 52.00 → 49.00 | -3.00 |");
     expect(result).toContain("| Wins | 64 | 0 | 0 | -64 | -64 | -64 | 0 | -128 |");

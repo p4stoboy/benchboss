@@ -8,7 +8,7 @@ study=$(mktemp -d dist/city-limits-study.XXXXXXXX)
 echo "Study directory $study"
 game=games/city-limits
 old="$study/$game"
-git archive dccf74a "$game/src" "$game/RESULTS.md" "$game/COUNCIL.md" | tar -x -C "$study"
+git archive d47facc "$game/src" "$game/RESULTS.md" "$game/COUNCIL.md" | tar -x -C "$study"
 cp -R "$game/sim" "$old/"
 
 # Each invocation writes separate shards. The two archived report diffs also
@@ -28,25 +28,40 @@ full() {
   bun "$game/sim/report.ts" 4 "$study/$4/"*.jsonl > "$study/$4.md"
   diff -u "$1/$5.md" "$study/$4.md"
 }
-full "$old" original revised silent-old RESULTS
-full "$old" council revised A COUNCIL
-full "$game" original adaptive silent-new RESULTS
-full "$game" council adaptive D COUNCIL
+full "$old" original adaptive silent-old RESULTS
+full "$old" council adaptive A COUNCIL
+full "$game" original responsive silent-new RESULTS
+full "$game" council responsive D COUNCIL
 bun "$game/sim/compare.ts" "$study/A" "$study/D" > "$study/paired.md"
 diff -u "$game/COMPARISON.md" "$study/paired.md"
 
-batch "$old" specialists council adaptive "$study/B"
-batch "$game" specialists council revised "$study/C"
-batch "$old" omitted council adaptive "$study/B-no-transport"
-batch "$game" omitted council revised "$study/C-no-transport"
-batch "$old" holdout council revised "$study/holdout/A" 2
-batch "$old" holdout council adaptive "$study/holdout/B" 2
-batch "$game" holdout council revised "$study/holdout/C" 2
-batch "$game" holdout council adaptive "$study/holdout/D" 2
-for probe in skip-bus skip-metro skip-bike skip-relief skip-rail skip-welcome skip-homes skip-factory skip-exports skip-levy; do
+batch "$old" specialists council responsive "$study/B"
+batch "$game" specialists council adaptive "$study/C"
+batch "$old" omitted council responsive "$study/B-no-transport"
+batch "$game" omitted council adaptive "$study/C-no-transport"
+batch "$old" holdout council adaptive "$study/holdout/A" 2
+batch "$old" holdout council responsive "$study/holdout/B" 2
+batch "$game" holdout council adaptive "$study/holdout/C" 2
+batch "$game" holdout council responsive "$study/holdout/D" 2
+batch "$old" holdout-omitted council adaptive "$study/holdout-omitted/A" 2
+batch "$game" holdout-omitted council responsive "$study/holdout-omitted/D" 2
+
+# Apply one new rule at a time to the archived referee and policies.
+for change in college safety; do
+  runner="$study/$change-only"
+  mkdir -p "$runner"
+  cp -R "$old/src" "$game/sim" "$runner/"
+  file=services.ts
+  if [[ $change == safety ]]; then file=civic.ts; fi
+  cp "$game/src/$file" "$runner/src/"
+  batch "$runner" eight council adaptive "$study/$change"
+done
+probes=$(bun -e 'import { omissions } from "./games/city-limits/sim/run.ts";
+  console.log(Object.keys(omissions).filter(key => key.startsWith("omit-")).join(" "))')
+for probe in $probes; do
   batch "$old" eight council "$probe" "$study/probes/$probe"
 done
-for policy in transit-alone growth-alone industry-alone; do
+for policy in balanced-alone services-alone; do
   batch "$game" eight council "$policy" "$study/$policy"
 done
 

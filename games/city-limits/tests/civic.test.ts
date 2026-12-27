@@ -47,6 +47,19 @@ function settle(w: World, city: City) {
   return stats;
 }
 
+function investigate(backlog: number, slots: number) {
+  const { w, city, add } = scenario();
+  // Remove fire exposure so only case resolution can change safety.
+  for (const h of city.households) h.home = "none";
+  required(city.wards[0]).civic.unsolved = backlog;
+  for (const ward of city.wards) {
+    add("police_station", ward.id, slots);
+    add("fire_station", ward.id, slots);
+  }
+  settle(w, city);
+  return city.wards.map((ward) => ward.civic);
+}
+
 describe("Annual crime and fire response", () => {
   it("books each local service before lending crews and spends one dispatch slot per crossing", () => {
     const { w, city, add } = scenario();
@@ -107,6 +120,33 @@ describe("Annual crime and fire response", () => {
     expect(stats.losses).toBe(73);
     expect(stats.unsafe).toBeGreaterThan(0);
     expect(safe(city)).toBeGreaterThan(0);
+  });
+
+  it("counts new misses twice and outstanding cases once without repeating retail losses", () => {
+    const fresh = required(investigate(0, 80)[0]);
+    const carried = required(investigate(7, 80)[0]);
+    expect(fresh.unsolved).toBeGreaterThan(0);
+    expect(fresh.unsafe).toBe(2 * fresh.unsolved);
+    expect(carried).toEqual({
+      ...fresh,
+      unsolved: fresh.unsolved + 7,
+      unsafe: fresh.unsafe + 7,
+    });
+  });
+
+  it("caps a large backlog at the ward's protected residents without spilling into neighbours", () => {
+    const control = investigate(0, 80);
+    const overwhelmed = investigate(1000, 80);
+    expect(required(overwhelmed[0]).unsafe).toBe(80);
+    expect(overwhelmed.slice(1)).toEqual(control.slice(1));
+  });
+
+  it("restores safety immediately when spare investigators clear the backlog", () => {
+    const control = required(investigate(0, 1000)[0]);
+    const cleared = required(investigate(1, 1000)[0]);
+    expect(cleared.unsolved).toBe(0);
+    expect(cleared.unsafe).toBe(0);
+    expect(cleared).toEqual({ ...control, solved: control.solved + 1 });
   });
 
   it("prevents incidents only in the funded ward under the same draws", () => {

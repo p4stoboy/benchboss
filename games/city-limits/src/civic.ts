@@ -77,7 +77,9 @@ export function civic(world: World): void {
       const escaped = stats.fires - stats.contained;
       stats.losses =
         60 * (stats.crimes - missed) + 400 * missed + 200 * stats.contained + 3000 * escaped;
-      return 2 * missed + 5 * escaped;
+      // Every open case affects safety until closed. A fresh report
+      // carries one extra unit of harm only in the year it was missed.
+      return stats.unsolved + missed + 5 * escaped;
     });
 
     // Only the ward count influences outcomes. Never deduct a resident twice.

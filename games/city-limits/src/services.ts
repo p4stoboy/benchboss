@@ -340,18 +340,21 @@ export function serve(world: World, routes: Routes) {
   );
   for (const { city, places, need } of locations) {
     protect(city, routes, places, shuffle(need.people, world, 67, city.id));
-    shuffle(need.ordinary, world, 68, city.id);
     const fair = city.active.find((o) => o.id === "job_fair");
     if (fair) {
       let open = required(CATALOG.job_fair).capacity;
-      for (const { person, ward } of need.ordinary) {
+      for (const { person, ward } of shuffle(need.ordinary, world, 68, city.id)) {
         if (WARDS[ward.id] !== fair.ward) continue;
         person.trained = true;
         if (--open === 0) break;
       }
     }
-    deliver(city, routes, places.college, shuffle(need.skilled, world, 69, city.id), "trained");
-    deliver(city, routes, places.college, need.ordinary, "trained");
+    // First qualifications and upgrades share one local-first queue.
+    // Deliver skips residents already trained at the fair.
+    if (places.college.length) {
+      const applicants = shuffle(need.ordinary.concat(need.skilled), world, 69, city.id);
+      deliver(city, routes, places.college, applicants, "trained");
+    }
     deliver(city, routes, places.culture, shuffle(need.people, world, 70, city.id), "culture");
   }
 }

@@ -100,6 +100,7 @@ describe("City Limits v1", () => {
   it("replays an eight-seat century and agrees with the in-memory simulator despite reverse commitment order", () => {
     const seed = "parity";
     let shipments = 0;
+    let idleCost = 0;
     let boardings = 0;
     let s = step(session(8, seed), { kind: "advanceTime", at: 0 }).session;
     for (let turn = 0; turn < 20; turn++) {
@@ -122,6 +123,8 @@ describe("City Limits v1", () => {
       expect(s.state.world.year).toBe((turn + 1) * 5);
       for (const city of s.state.world.cities)
         for (const a of city.assets) {
+          if (a.site && ["health", "education", "safety"].includes(a.department) && !a.hires)
+            idleCost += a.spent;
           if (a.kind === "freight_yard") shipments += a.used;
           if (!a.group && (a.kind === "bus" || a.kind === "metro")) boardings += a.used;
         }
@@ -129,6 +132,8 @@ describe("City Limits v1", () => {
     const log = sessionLog(s);
     const summary = simulate({ seed, lineup: [...strategies] }, true);
     expect(shipments).toBeGreaterThan(0);
+    expect(idleCost).toBeGreaterThan(0);
+    expect(summary.reduce((n, r) => n + required(r.metrics).unstaffedSpend, 0)).toBe(idleCost);
     expect(boardings).toBeGreaterThan(0);
     expect(summary.reduce((n, r) => n + required(r.metrics).shipped, 0)).toBe(shipments);
     expect(summary.reduce((n, r) => n + required(r.metrics).boardings, 0)).toBe(boardings);

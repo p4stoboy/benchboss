@@ -137,15 +137,111 @@ describe("Scripted mayor decisions", () => {
       world.year = year;
       for (const policy of strategies) {
         const before = strategy(world, c, policy, false, "revised");
-        const after = strategy(world, c, policy);
+        const after = strategy(world, c, policy, false, "adaptive");
         for (const changed of ["growth", "industry", "transit"] as const) {
           expect(strategy(world, c, policy, false, `${changed}-alone`)).toEqual(
             policy === changed ? after : before,
           );
         }
         if (!["growth", "industry", "transit"].includes(policy)) expect(after).toEqual(before);
+        const current = strategy(world, c, policy);
+        for (const changed of ["balanced", "services"] as const) {
+          expect(strategy(world, c, policy, false, `${changed}-alone`)).toEqual(
+            policy === changed ? current : after,
+          );
+        }
+        if (policy !== "balanced" && policy !== "services") expect(current).toEqual(after);
       }
     }
+  });
+  it("directs an opening school to the most underserved ward with working sites", () => {
+    const world = createWorld([mkSeatId(0), mkSeatId(1)], "school");
+    const c = required(world.cities[0]);
+    c.cash = 100 * CREDIT;
+    for (const ward of c.wards) ward.history.push([100, 100, 100, 10 + 20 * ward.id]);
+    const site = asset("local", "clinic", 0);
+    c.assets.push(site);
+    for (const name of ["balanced", "services"] as const) {
+      const placement = () => {
+        const plan = strategy(world, c, name);
+        if (plan.kind !== "plan") throw Error("expected orders");
+        return plan.orders.find((o) => o.id === "school")?.ward;
+      };
+      site.hires = 0;
+      expect(placement()).toBe("Works");
+      site.hires = 1;
+      expect(placement()).toBe("Centre");
+    }
+  });
+  it("restores the normal Balanced tax only after the operating buffer recovers", () => {
+    const world = createWorld([mkSeatId(0), mkSeatId(1)], "budget");
+    const c = required(world.cities[0]);
+    const tax = () => {
+      const plan = strategy(world, c, "balanced");
+      if (plan.kind !== "plan") throw Error("expected orders");
+      return plan.orders.find((o) => o.id === "income_tax")?.pct;
+    };
+    expect(tax()).toBeUndefined();
+    world.year = 5;
+    c.ledger.obligations = 10 * CREDIT;
+    expect(tax()).toBe(12);
+    c.incomeTax = 12;
+    c.ledger.recurring = 12 * CREDIT;
+    expect(tax()).toBeUndefined();
+    c.ledger.recurring = 20 * CREDIT;
+    expect(tax()).toBe(10);
+  });
+  it("waits for rail research and working housing connections before new Balanced commitments", () => {
+    const world = createWorld([mkSeatId(0), mkSeatId(1)], "partner");
+    const c = required(world.cities[0]);
+    c.cash = 100 * CREDIT;
+    c.ledger.recurring = 10 * CREDIT;
+    c.topics = ["Planning", "Transit", "Energy"];
+    const has = (id: string) => {
+      const plan = strategy(world, c, "balanced");
+      return plan.kind === "plan" && plan.orders.some((o) => o.id === id);
+    };
+    world.year = 15;
+    expect(has("station")).toBeFalse();
+    required(world.cities[1]).topics = ["Planning", "Transit"];
+    expect(has("station")).toBeTrue();
+    world.year = 20;
+    for (const ward of c.wards) {
+      ward.rent = 450;
+      ward.servicedMarket = 0;
+    }
+    expect(has("flats")).toBeFalse();
+    for (const ward of c.wards) {
+      ward.servicedMarket = ward.market;
+      ward.servicedPublic = ward.supported;
+    }
+    expect(has("flats")).toBeTrue();
+    c.assets.push(asset("housing", "flats", 2));
+    expect(has("flats")).toBeFalse();
+  });
+  it("spends spare Services capacity on pollution in exposed wards without duplicating stations", () => {
+    const world = createWorld([mkSeatId(0), mkSeatId(1)], "facilities");
+    const c = required(world.cities[0]);
+    world.year = 10;
+    c.cash = 100 * CREDIT;
+    c.topics = ["Energy", "Logistics", "Efficiency"];
+    c.ledger.recurring = 8 * CREDIT;
+    const orders = () => {
+      const plan = strategy(world, c, "services");
+      if (plan.kind !== "plan") throw Error("expected orders");
+      return plan.orders;
+    };
+    for (const ward of c.wards) ward.air = 10;
+    expect(orders().map((o) => o.id)).toContain("fire_station");
+    for (const kind of ["fire_station", "police_station"]) c.assets.push(asset(kind, kind, 0));
+    expect(orders().some((o) => o.id.endsWith("_station"))).toBeFalse();
+    c.ledger.recurring = CREDIT;
+    const retrofit = () => orders().find((o) => o.id === "retrofit")?.asset;
+    expect(retrofit()).toBeUndefined();
+    required(c.wards[3]).air = 90;
+    const target = retrofit();
+    expect(target).toBeDefined();
+    expect(c.assets.find((a) => a.id === target)?.ward).toBe(3);
   });
   it("adds a parallel bus only on a busy starter corridor", () => {
     const world = createWorld([mkSeatId(0), mkSeatId(1)], "busy");

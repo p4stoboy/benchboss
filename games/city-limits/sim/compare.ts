@@ -108,11 +108,11 @@ export function compare(
   const text = [
     "# City Limits balance comparison",
     "",
-    `${revisions?.join(" → ") ?? "dccf74a → updated rules and policies"} across ${first.length} paired matches and ${all.length} paired city histories. Each pair has the same scenario, seed and seat order. Counts include reversed seats and are correlated.`,
+    `${revisions?.join(" → ") ?? "d47facc → updated rules and policies"} across ${first.length} paired matches and ${all.length} paired city histories. Each pair has the same scenario, seed and seat order. Counts include reversed seats and are correlated.`,
     "",
     ...(!revisions
       ? [
-          "The standard study changes the referee and the Transit, Growth and Industry policies together. See [the attribution study](ATTRIBUTION.md) for separate council comparisons.",
+          "The standard study changes the referee and the Balanced and Services policies together. See [the attribution study](ATTRIBUTION.md) for separate council comparisons.",
           "",
         ]
       : []),

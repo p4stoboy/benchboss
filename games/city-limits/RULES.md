@@ -157,8 +157,13 @@ shares can change without consuming orders.
    Off-ward service requests also prefer a qualifying trip across providers.
    Charge income tax at residence and employer levies at work.
 5. Allocate actual care, school, healthcare, emergency response, training
-   and recreation. Fill locals before trading spare capacity. Unmet care
-   can remove a household worker next year. Health, clean air and safety
+   and recreation. Fill locals before trading spare capacity. Residents aged
+   18–64 with at least nine school years and skill level 0 or 1 can train.
+   A job fair first trains eligible level 0 residents in its ward. Colleges
+   then put first qualifications and upgrades in one seeded queue, serving
+   locals before commuters. Already trained residents skip the queue.
+   A surviving trainee gains one level at year end. Unmet care can remove
+   a household worker next year. Health, clean air and safety
    affect survival. Traffic, industry and gas dispatch affect exposure.
    Each direction of a link adds one traffic unit at departure per started
    group of 10 bus or 40 metro or rail passengers. Cycleways add none.
@@ -166,7 +171,8 @@ shares can change without consuming orders.
 6. Settle wages, fares, property tax, benefits, private spending, wear and
    municipal receipts. [Crime and fire](CIVIC.md) depend on local conditions,
    patrols and funded `community_outreach` (one ward, one credit per year).
-   Unresolved calls reduce safety. Unsolved cases carry into later years.
+   Open criminal cases reduce safety until closed. Uncontained fires affect
+   safety for one year. Both divert retail demand only in the incident year.
    Repairs divert retail demand. Welfare prioritises the largest current
    shortfalls after tax, fares, rent and necessities. Pay at most 200 cents
    per household within the annual programme budget, breaking ties by

@@ -7,7 +7,7 @@ water, power, customers and trade. All years count equally.
 - [Rules and agent inputs](RULES.md)
 - [Crime and civic response](CIVIC.md) and [private proposals](INTERESTS.md)
 - [Balance findings and reproduction](BALANCE.md)
-- [Paired council results against `dccf74a`](COMPARISON.md)
+- [Paired council results against `d47facc`](COMPARISON.md)
 - [Script and referee effects on matched starts](ATTRIBUTION.md)
 - [Silent mayors](RESULTS.md) and [council policies by lobby size](COUNCIL.md)
 
@@ -37,10 +37,12 @@ against the simulation runner using the opposite plan submission order.
 
 The scripts under `sim/` call the game quote and the same annual transition
 directly. They bypass network, clock and frame recording to measure policy
-outcomes. They are outside the host registry. The default `adaptive` policies
-coordinate Growth's housing and utilities, focus Industry on reachable
-freight and training, and screen Transit proposals for bus demand.
-`revised` replays the policies at `dccf74a`, `managed` and `classic`
-preserve earlier controls. Silent mayors decline proposals. The `council` mode in
+outcomes. They are outside the host registry. The default `responsive` policies
+let Balanced prioritise schools and protect its operating budget, and
+Services address pollution after funding core facilities. Both look for
+signs of staff shortages before construction. `adaptive` replays the
+`d47facc` policies. `balanced-alone` and `services-alone` each change
+one mayor in that field. Other named policy sets preserve earlier controls.
+Silent mayors decline proposals. The `council` mode in
 [mayors.ts](sim/mayors.ts) uses direct mail, dated contracts and diary
 entries to decide among available orders.

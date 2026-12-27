@@ -3,7 +3,15 @@ import { CREDIT, required } from "../src/model";
 import { outcomes, weights } from "../src/population";
 import { read } from "./compare";
 import { verify } from "./report";
-import { emptyMetrics, fixtures, omissions, type simulate, transportOrders } from "./run";
+import {
+  affected,
+  changed,
+  emptyMetrics,
+  fixtures,
+  omissions,
+  type simulate,
+  transportOrders,
+} from "./run";
 import { type Strategy, strategies } from "./strategies";
 
 // A and D provide full council schedules. B and C replay every field
@@ -14,8 +22,7 @@ type Game = ReturnType<typeof simulate>;
 type Schedule = ReturnType<typeof fixtures>;
 type Arms = [a: Game[], b: Game[], c: Game[], d: Game[]];
 const key = (seed: string, lineup: Strategy[]) => JSON.stringify([seed, lineup]);
-const focus: Strategy[] = ["transit", "growth", "industry"];
-const affected = ({ lineup }: Schedule[number]) => lineup.some((s) => focus.includes(s));
+const focus: Strategy[] = ["transit", ...changed];
 
 function align(
   arm: string,
@@ -61,6 +68,8 @@ function matched([a, b, c, d]: Arms, schedule: Schedule): Arms {
 
 const mobility = outcomes.indexOf("Mobility");
 const finances = outcomes.indexOf("Finances");
+const points = (r: Game[number], i: number) =>
+  (required(r.ratings[i]) * required(weights[i])) / 100;
 
 function summary(games: Game[], name: Strategy) {
   let starts = 0;
@@ -75,8 +84,8 @@ function summary(games: Game[], name: Strategy) {
     if (!city) continue;
     starts++;
     score += city.score;
-    mobilityPoints += (required(city.ratings[mobility]) * required(weights[mobility])) / 100;
-    financePoints += (required(city.ratings[finances]) * required(weights[finances])) / 100;
+    mobilityPoints += points(city, mobility);
+    financePoints += points(city, finances);
     if (city.rank === 1) wins++;
     const rivals = game.filter((r) => r !== city);
     const beaten = rivals.filter((r) => r.score < city.score).length;
@@ -138,6 +147,43 @@ function section(label: string, [a, b, c, d]: Arms) {
   return lines.join("\n");
 }
 
+// Pooling scores over every start would compare different fields. For each
+// rival, compare both scorecards inside each match they actually shared.
+function transitMargins(a: Game[], d: Game[]) {
+  const columns = changed.flatMap((name) =>
+    [a, d].map((games) => {
+      const pairs = games.flatMap((game) => {
+        const transit = game.find((r) => r.strategy === "transit");
+        const rival = game.find((r) => r.strategy === name);
+        return transit && rival ? [{ transit, rival }] : [];
+      });
+      const mean = (value: (r: Game[number]) => number) =>
+        fixed(
+          pairs.reduce((sum, { transit, rival }) => sum + (value(transit) - value(rival)), 0) /
+            pairs.length,
+        );
+      return [
+        String(pairs.length),
+        String(pairs.filter(({ transit, rival }) => transit.score > rival.score).length),
+        String(pairs.filter(({ transit, rival }) => transit.score === rival.score).length),
+        mean((r) => r.score),
+        ...outcomes.map((_, i) => mean((r) => points(r, i))),
+      ];
+    }),
+  );
+  return [
+    "## Transit against Balanced and Services",
+    "",
+    "Only matches containing both mayors count, across all field sizes. Each outcome contributes its weighted mean difference in score points. Positive values favour Transit. The outcomes sum to the margin before rounding.",
+    "",
+    "| Transit minus rival | Balanced A | Balanced D | Services A | Services D |",
+    "| --- | ---: | ---: | ---: | ---: |",
+    ...["Shared starts", "Transit ahead", "Ties", "Mean margin", ...outcomes].map(
+      (label, i) => `| ${label} | ${columns.map((column) => required(column[i])).join(" | ")} |`,
+    ),
+  ].join("\n");
+}
+
 type Load = (name: string) => Game[];
 
 function checkOmission(name: string, games: Game[], policy: Strategy, ids: readonly string[]) {
@@ -156,19 +202,41 @@ const deltas = (before: Summary, after: Summary) =>
 function controls(arms: Arms, original: Game[], current: Game[], load: Load) {
   const [a, , c, d] = arms;
   const schedule = fixtures(4).filter((f) => f.lineup.length === 8);
-  const extra = (name: string) => align(name, load(name), schedule);
+  function extra(name: string) {
+    const games = load(name);
+    const aligned = align(name, games, schedule);
+    if (aligned.length !== games.length) throw Error(`Unexpected variant in ${name}`);
+    return aligned;
+  }
+  function record(games: Game[], name: Strategy) {
+    const { wins, share } = summary(games, name);
+    return `${wins} · ${fixed(share)}%`;
+  }
+  const rules = [a, extra("college"), extra("safety"), c];
   const lines = [
-    "## Policy controls at eight seats",
+    "## Rule and policy controls at eight seats",
     "",
-    "Each control uses the same 64 starts. Omissions remove orders after planning, leaving the slot unused for that turn. All mayors can adapt later. Positive changes favour omitting those orders. Mobility and finances show contributions to the mean score in points.",
+    "Each control uses the same 64 starts.",
+    "",
+    "### Changing one rule with the original scripts",
+    "",
+    "Cells show wins and the share of opponents beaten. College combines both applicant groups in one queue. Safety counts open cases from previous years.",
+    "",
+    "| Strategy | A · original rules | College only | Safety only | C · both changes |",
+    "| --- | ---: | ---: | ---: | ---: |",
+    ...order.map(
+      (name) => `| ${name} | ${rules.map((games) => record(games, name)).join(" | ")} |`,
+    ),
     "",
     "### Removing specific orders from A",
+    "",
+    "Omissions remove orders after planning, leaving the slot unused for that turn. All mayors can adapt later. Positive changes favour omitting those orders. Mobility and finances show contributions to the mean score in points.",
     "",
     "| Policy | Orders removed | Wins | Opponents beaten | Δ score | Δ mobility | Δ finances |",
     "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
   ];
   for (const [name, { policy, ids }] of Object.entries(omissions)) {
-    if (!name.startsWith("skip-")) continue;
+    if (!name.startsWith("omit-")) continue;
     const games = extra(`probes/${name}`);
     checkOmission(name, games, policy, ids);
     const before = summary(a, policy);
@@ -181,22 +249,18 @@ function controls(arms: Arms, original: Game[], current: Game[], load: Load) {
     "",
     "### Changing one script under the updated rules",
     "",
-    "Each cell shows wins and the share of opponents beaten. C keeps all original scripts. The next three rows each update one script. D updates all three.",
+    "Each cell shows wins and the share of opponents beaten. C keeps the original scripts. The next two rows each update one script. D updates both.",
     "",
-    "| Configuration | Transit | Growth | Industry |",
+    "| Configuration | Transit | Balanced | Services |",
     "| --- | ---: | ---: | ---: |",
   );
   function row(label: string, games: Game[]) {
-    const cells = focus.map((name) => {
-      const value = summary(games, name);
-      return `${value.wins} · ${fixed(value.share)}%`;
-    });
+    const cells = focus.map((name) => record(games, name));
     lines.push(`| ${label} | ${cells.join(" | ")} |`);
   }
   row("C · original scripts", c);
-  row("Transit only", extra("transit-alone"));
-  row("Growth only", extra("growth-alone"));
-  row("Industry only", extra("industry-alone"));
+  row("Balanced only", extra("balanced-alone"));
+  row("Services only", extra("services-alone"));
   row("D · updated scripts", d);
 
   lines.push("", transportChecks(arms, original, current, schedule, load));
@@ -262,6 +326,9 @@ function operations(a: Game[], d: Game[]) {
       m.filled > m.factory ||
       m.shipped > m.filled ||
       m.served > m.homes ||
+      m.unstaffedSites > m.fundedSites ||
+      m.unstaffedSpend < m.unstaffedSites ||
+      (m.unstaffedSites === 0 && m.unstaffedSpend > 0) ||
       m.boardings > m.seats
     )
       throw Error("Incomplete or invalid operating sample");
@@ -279,10 +346,15 @@ function operations(a: Game[], d: Game[]) {
   return [
     "## Operating measurements at eight seats",
     "",
-    "Means at years 5, 10, …, 100 across 64 matches per side. Transport counts only new bus and metro lines. Seats include both directions. Factories include starter sites. Homes count dwellings, including vacancies.",
+    "Means at years 5, 10, …, 100 across 64 matches per side. Transport counts only new bus and metro lines. Seats include both directions. Factories include starter sites. Homes count dwellings, including vacancies. Funded sites are health, education or safety expansions with positive municipal spend. Unstaffed sites have zero hires.",
     "",
     "| Mayor | Per sampled year | A | D |",
     "| --- | --- | ---: | ---: |",
+    ...focus.flatMap((name) => [
+      row("Funded sites", name, (m) => m.fundedSites),
+      row("Unstaffed sites", name, (m) => m.unstaffedSites),
+      row("Credits spent on unstaffed sites", name, (m) => m.unstaffedSpend / CREDIT),
+    ]),
     row("Bus and metro lines", "transit", (m) => m.lineYears),
     row("Powered seats", "transit", (m) => m.seats),
     row("Boardings", "transit", (m) => m.boardings),
@@ -313,18 +385,41 @@ export function attribution(
   const reruns = schedule.filter(affected).length;
   const sections = [
     "# City Limits council attribution",
-    "| Arm | Referee | Transit, Growth and Industry scripts |\n| --- | --- | --- |\n| A | `dccf74a` | Original |\n| B | `dccf74a` | Updated |\n| C | Updated | Original |\n| D | Updated | Updated |",
-    `Each arm uses the same seeds and seat orders. B and C rerun the ${reruns} matches containing Transit, Growth or Industry. The remaining ${schedule.length - reruns} use A and D respectively. The three scripts change together. Script contributions for unchanged strategies such as Balanced measure their response to revised opponents.`,
+    "| Arm | Referee | Balanced and Services scripts |\n| --- | --- | --- |\n| A | `d47facc` | `adaptive` |\n| B | `d47facc` | `responsive` |\n| C | Updated | `adaptive` |\n| D | Updated | `responsive` |",
+    `Each arm uses the same seeds and seat orders. B and C rerun the ${reruns} matches containing Balanced or Services. The remaining ${schedule.length - reruns} use A and D respectively. Script contributions for unchanged strategies such as Transit measure their response to revised opponents.`,
     "Each start counts equally. Shared firsts count as wins. Opponents beaten gives half credit for ties. Score margin subtracts the mean rival score in the same match. Reversed seats share seeds.",
     "The script contribution averages B − A and D − C. The rule contribution averages C − A and D − B. These two contributions sum to the total change D − A before rounding. The interaction (D − C) − (B − A) measures how the script effect changes under the new rules. Each contribution already includes half the interaction.",
     section("All field sizes", cells),
+    transitMargins(cells[0], cells[3]),
     section("Eight seats", fullField),
   ];
   const measured = operations(fullField[0], fullField[3]);
   if (measured) sections.push(measured);
   if (holdout) {
     const extra = fixtures(2, 4).filter((f) => f.lineup.length === 8);
-    sections.push(section("Holdout at eight seats", matched(holdout, extra)));
+    const held = matched(holdout, extra);
+    sections.push(section("Holdout at eight seats", held));
+    if (load) {
+      const rows = (["A", "D"] as const).map((arm) => {
+        const label = `holdout-omitted/${arm}`;
+        const raw = load(label);
+        const omitted = align(label, raw, extra, { variant: "no-transport" });
+        if (omitted.length !== raw.length) throw Error(`Unexpected variant in ${label}`);
+        checkOmission(label, omitted, "transit", transportOrders);
+        const full = summary(held[arm === "A" ? 0 : 3], "transit");
+        const control = summary(omitted, "transit");
+        return `| ${arm} | ${full.wins} → ${control.wins} | ${fixed(full.score)} → ${fixed(control.score)} | ${fixed(control.score - full.score)} |`;
+      });
+      sections.push(
+        [
+          "### Transit on holdout seeds, full plan → omit new transport",
+          "",
+          "| Arm | Wins | Mean score | Δ score |",
+          "| --- | ---: | ---: | ---: |",
+          ...rows,
+        ].join("\n"),
+      );
+    }
   }
   if (load) sections.push(controls(fullField, a, d, load));
   return `${sections.join("\n\n")}\n`;

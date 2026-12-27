@@ -260,18 +260,22 @@ States and semantics:
   settle five fiscal, operating and demographic years per plan. `sim/` runs
   scripted century matches with rotated starting positions outside the host.
   `sim/compare.ts` pairs verified runs by scenario, seed, ordered lineup and seat.
-  `sim/run.ts` defaults to demand-aware Transit, Growth and Industry.
-  `revised` replays the policies at `dccf74a`. Older policy sets preserve
-  previous experiments. The referee never reads a script name.
+  `sim/run.ts` defaults to `responsive`, changing Balanced and Services.
+  `adaptive` replays the policies at `d47facc`. Each of `balanced-alone`
+  and `services-alone` substitutes just that mayor in the adaptive field.
+  The `omit-*` experiments suppress selected adaptive orders after planning.
+  Unknown experiments fail. The referee never reads a script name.
   `sim/attribution.ts` pairs seed and ordered lineup across both policy
   sets and both referees, splitting the interaction equally. `sim/study.sh`
   runs the reference schedules, archived rules, policy controls and a
   separate set of eight-seat seeds. Studies identify baselines by commit.
   Eight-seat council baselines include per-city `metrics` in simulation
   rows only. Counters sum nonnegative quantities at each five-year close
-  (operating spend in cents, capacity and usage in units). They start at
-  zero and reset per match. Attribution accepts older datasets with no
-  metrics and rejects partial measurements across baseline endpoints.
+  (operating spend in cents, capacity and usage in units). For health,
+  education and safety expansions, count sites with positive municipal
+  spend, the subset with zero hires and the spend on that subset.
+  Counters start at zero and reset per match. Attribution accepts runs
+  with no measurements and rejects partial or impossible samples.
 - `games/rps-n/src/`: simultaneous throws, aggregate points, manifest and public view.
 - `games/spy/src/`: roles, intelligence, public statements, teams, votes, missions,
   assassination, manifest and public view; rule tables support 5/7/9 seats.
@@ -322,7 +326,16 @@ States and semantics:
   Omission declines. Unknown, foreign or expired IDs invalidate the plan.
   Contract revenues and costs settle once annually in cents. Ward patrol and
   fire coverage, incidents, response and lost demand settle yearly. Unsolved
-  crimes carry forward. Funded community outreach targets a single ward.
+  crimes carry forward. Each new case left open costs two protected residents
+  their safety that year, each older case still open costs one and each
+  uncontained fire costs five, capped by dual coverage within the ward.
+  Closed cases stop affecting safety immediately. Losses apply only once.
+  Funded community outreach targets a single ward.
+- Residents aged 18–64 with nine school years and skill 0 or 1 share a
+  seeded college queue after job fairs. Already trained residents skip it.
+  Local applicants take priority over commuters regardless of current skill.
+  Each successful booking uses one seat and advances one skill level at
+  year end for a surviving resident. Empty or unreachable seats train nobody.
 - Auto budgets fund open starter crews first, then expansions, pro rata
   within each group. Explicit shares stay binding. Starter crews hire first.
   Closed assets reserve nothing until reopened. Unpaid maintenance accrues

@@ -26,8 +26,11 @@ No individual is labelled an offender.
   handle new reports first, then old cases with spare capacity. Unsolved
   cases stay open even in an empty ward. Fire calls close the same year.
 - Each newly unsolved crime removes safety from up to two otherwise safe
-  residents in that ward. Each uncontained fire removes it from up to five.
-  Safety feeds the existing score, movement, survival and growth calculations.
+  residents in that ward. In each later year it stays open, one otherwise
+  safe resident loses coverage. Clearing a case ends that penalty in the
+  same year. Each uncontained fire removes safety from up to five residents.
+  Only residents covered by both services can lose safety, at most once per
+  person per year. Safety feeds the existing score, movement, survival and growth calculations.
   Property losses divert 60 cents for a solved report or 400 cents for an
   unsolved report, plus 200 cents for a contained fire or 3,000 cents for
   an uncontained fire, from the city's next retail demand. Prior cases

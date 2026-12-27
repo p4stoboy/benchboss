@@ -346,6 +346,71 @@ describe("Household accounts", () => {
 });
 
 describe("Service bookings", () => {
+  it("reserves the last college seat for a local applicant regardless of skill", () => {
+    for (const skill of [0, 1]) {
+      const { world, a, home, add } = fixture();
+      const visitor = resident(world, 33, 1 - skill);
+      const local = resident(world, 21, skill);
+      home(a, 1, visitor);
+      home(a, 0, local);
+      const bus = add(a, "bus", 1, 1, 0);
+      const college = add(a, "college", 0, 1);
+      serve(world, routes(world));
+      expect(local.trained).toBeTrue();
+      expect(visitor.trained).toBeFalse();
+      expect(college.used).toBe(1);
+      expect(bus.used).toBe(0);
+      expect(visitor.fare).toBe(0);
+    }
+  });
+
+  it("lets first qualifications and upgrades both win a reproducible college lottery", () => {
+    const { world, a, home, add } = fixture();
+    home(a, 0, resident(world, 18), resident(world, 64, 1));
+    add(a, "college", 0, 1);
+    const draw = (seed: number) => {
+      const replay = structuredClone(world);
+      replay.seed = seed;
+      serve(replay, routes(replay));
+      const city = required(replay.cities[0]);
+      const winners = required(city.households[0]).members.filter((p) => p.trained);
+      expect(winners).toHaveLength(1);
+      expect(required(city.assets[0]).used).toBe(1);
+      return required(winners[0]).skill;
+    };
+    const winners = Array.from({ length: 32 }, (_, seed) => draw(seed));
+    expect(winners).toContain(0);
+    expect(winners).toContain(1);
+    expect(winners.map((_, seed) => draw(seed))).toEqual(winners);
+  });
+
+  it("leaves seats for reachable commuters after job fairs and excludes ineligible applicants", () => {
+    const { world, a, home, add } = fixture();
+    a.active = [{ id: "job_fair", ward: "Centre" }];
+    const fair = resident(world, 25);
+    const trained = resident(world, 30, 1);
+    trained.trained = true;
+    const early = resident(world, 20);
+    early.school = 8;
+    const ineligible = [early, resident(world, 17), resident(world, 65), resident(world, 38, 2)];
+    home(a, 0, fair, trained, ...ineligible);
+    const novice = resident(world, 20);
+    novice.school = 9;
+    const skilled = resident(world, 35, 1);
+    home(a, 1, novice, skilled);
+    const isolated = resident(world, 28);
+    home(a, 2, isolated);
+    const bus = add(a, "bus", 1, 2, 0);
+    const college = add(a, "college", 0, 3);
+    serve(world, routes(world));
+    expect(fair.trained && trained.trained).toBeTrue();
+    expect(ineligible.every((p) => !p.trained)).toBeTrue();
+    expect(novice.trained && skilled.trained).toBeTrue();
+    expect(isolated.trained).toBeFalse();
+    expect(college.used).toBe(2);
+    expect(bus.used).toBe(2);
+  });
+
   it("reserves paired response crews and whole elder claims without taking a partial place", () => {
     const { world, a, home, add } = fixture();
     const older = resident(world, 85);
