@@ -1,0 +1,196 @@
+import type { Asset, Ward, World } from "./model";
+
+// These seats last one operating year. Each passenger consumes every leg of a
+// recurring round trip, including any shared terminal bottlenecks.
+function append<T>(table: Record<number, T[]>, key: number, item: T) {
+  const bucket = table[key] ?? [];
+  bucket.push(item);
+  table[key] = bucket;
+}
+interface Seats {
+  remaining: number;
+}
+interface Edge {
+  id: string;
+  to: number;
+  minutes: number;
+  fare: number;
+  regional: boolean;
+  seats: Seats[];
+  origin?: Ward;
+  link?: Asset;
+}
+export interface Trip {
+  fare: number;
+  time: number;
+  legs: Edge[];
+}
+export interface Routes {
+  paths: Record<number, Trip[]>;
+  corridors: Record<number, boolean>;
+}
+
+const node = (city: number, ward: number) => city * 4 + ward;
+const pair = (from: number, to: number) => from * 32 + to;
+const walk = { fare: 0, time: 0, legs: [] };
+function available(path: Trip) {
+  for (const leg of path.legs) {
+    for (const quota of leg.seats) if (quota.remaining <= 0) return false;
+  }
+  return true;
+}
+
+// Reuse a sorted set of simple paths. Exhausted legs can never refill during
+// the booking pass. Keep the full list for the separate accessibility test.
+export function journey(
+  routes: Routes,
+  city: number,
+  from: number,
+  destination: number,
+  to: number,
+): Trip | undefined {
+  if (city === destination && from === to) return walk;
+  return routes.paths[pair(node(city, from), node(destination, to))]?.find(available);
+}
+
+export function reach(routes: Routes, city: number, from: number, destination: number, to: number) {
+  return (
+    (city === destination && from === to) ||
+    routes.paths[pair(node(city, from), node(destination, to))] !== undefined
+  );
+}
+
+export function corridor(routes: Routes, city: number, from: number, to: number) {
+  return routes.corridors[pair(node(city, from), node(city, to))] === true;
+}
+
+export function book(trip: Trip) {
+  if (!available(trip)) return false;
+  for (const leg of trip.legs) {
+    for (const quota of leg.seats) quota.remaining--;
+    if (leg.origin) leg.origin.traffic++;
+    if (leg.link) {
+      leg.link.used++;
+      if (leg.link.privateUntil > 0) leg.link.balance += leg.fare;
+    }
+  }
+  return true;
+}
+
+// A readiness projection starts with post-commute seats and has no right to
+// collect actual fares, produce traffic, or consume live passenger capacity.
+export function copyRoutes(routes: Routes): Routes {
+  const paths: Record<number, Trip[]> = {};
+  const seats: Record<string, Seats> = {};
+  for (const [key, choices] of Object.entries(routes.paths)) {
+    for (const trip of choices) {
+      if (trip.legs.some((leg) => leg.regional) || !available(trip)) continue;
+      // Every local leg has a single directional quota shared across paths.
+      const legs = trip.legs.map(({ id, to, minutes, fare, seats: [quota] }) => {
+        const key = `${to}/${id}`;
+        const copied = seats[key] ?? { remaining: quota?.remaining ?? 0 };
+        seats[key] = copied;
+        return { id, to, minutes, fare, regional: false, seats: [copied] };
+      });
+      append(paths, Number(key), { fare: trip.fare, time: trip.time, legs });
+    }
+  }
+  return { paths, corridors: routes.corridors };
+}
+
+function pathOrder(a: Trip, b: Trip) {
+  const delta = a.fare - b.fare || a.time - b.time;
+  if (delta) return delta;
+  for (const [i, leg] of a.legs.entries()) {
+    const other = b.legs[i];
+    if (!other) return 1;
+    if (leg.id !== other.id) return leg.id < other.id ? -1 : 1;
+  }
+  return a.legs.length - b.legs.length;
+}
+
+function enumerate(graph: Record<number, Edge[]>, corridors: Record<number, boolean>): Routes {
+  const paths: Record<number, Trip[]> = {};
+  for (const start of Object.keys(graph).map(Number)) {
+    function extend(location: number, current: Trip, rail: number, local: number) {
+      for (const leg of graph[location] ?? []) {
+        const regionalCount = rail + Number(leg.regional);
+        const localCount = local + Number(!leg.regional);
+        if (regionalCount > 1 || localCount > 2 || current.time + leg.minutes > 45) continue;
+        if (leg.to === start || current.legs.some((prev) => prev.to === leg.to)) continue;
+        const trip = {
+          fare: current.fare + leg.fare,
+          time: current.time + leg.minutes,
+          legs: [...current.legs, leg],
+        };
+        append(paths, pair(start, leg.to), trip);
+        extend(leg.to, trip, regionalCount, localCount);
+      }
+    }
+    extend(start, walk, 0, 0);
+  }
+  for (const trips of Object.values(paths)) trips.sort(pathOrder);
+  return { paths, corridors };
+}
+
+export function routes(world: World): Routes {
+  const graph: Record<number, Edge[]> = {};
+  const corridors: Record<number, boolean> = {};
+  const terminal: Record<string, { depart: Seats; arrive: Seats; ward: number }> = {};
+  for (const city of world.cities) {
+    const relief = city.active.find((o) => o.id === "fare_relief")?.asset;
+    for (const a of city.assets) {
+      if (a.kind === "station" && a.slots > 0) {
+        terminal[`${city.id}/${a.id}`] = {
+          depart: { remaining: a.slots },
+          arrive: { remaining: a.slots },
+          ward: a.ward,
+        };
+        continue;
+      }
+      if (!["cycleway", "bus", "metro"].includes(a.kind)) continue;
+      const walking = a.kind === "cycleway";
+      const fare = walking || a.id === relief ? 0 : a.privateUntil > 0 ? 200 : 100;
+      const minutes = walking ? 20 : a.kind === "bus" ? 15 : 10;
+      for (const reverse of [false, true]) {
+        const capacity = reverse ? a.reverseSlots : a.slots;
+        if (!capacity) continue;
+        const ward = reverse ? a.to : a.ward;
+        const from = node(city.id, ward);
+        const to = node(city.id, reverse ? a.ward : a.to);
+        append(graph, from, {
+          id: a.id,
+          to,
+          minutes,
+          fare,
+          regional: false,
+          seats: [{ remaining: capacity }],
+          origin: walking ? undefined : city.wards[ward],
+          link: a,
+        });
+        if (!walking && Math.abs(a.to - a.ward) !== 2) corridors[pair(from, to)] = true;
+      }
+    }
+  }
+  for (const city of world.cities) {
+    for (const a of city.assets) {
+      if (a.kind !== "rail_pact" || !a.slots) continue;
+      const partner = world.cities[a.partner];
+      const other = partner?.assets.find((it) => it.kind === "rail_pact" && it.partner === city.id);
+      const start = terminal[`${city.id}/${a.station}`];
+      const end = other && terminal[`${a.partner}/${other.station}`];
+      if (!start || !end || !other?.slots) continue;
+      append(graph, node(city.id, start.ward), {
+        id: a.id,
+        to: node(a.partner, end.ward),
+        minutes: 20,
+        fare: 200,
+        regional: true,
+        seats: [{ remaining: Math.min(a.slots, other.slots) }, start.depart, end.arrive],
+        origin: city.wards[start.ward],
+        link: a,
+      });
+    }
+  }
+  return enumerate(graph, corridors);
+}

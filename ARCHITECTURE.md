@@ -247,8 +247,15 @@ States and semantics:
 ## Game catalog and replay verification
 
 - `games/catalog.ts`: one entry per enabled game with its exact revision.
-- `games/package.json` and `games/{rps-n,spy,chess,battle-royale}/package.json`: declare game modules' direct dependencies, including public types used by shipped
+- `games/package.json` and `games/{rps-n,spy,chess,battle-royale,city-limits}/package.json`: declare game modules' direct dependencies, including public types used by shipped
   source, so standalone installs resolve them without workspace hoisting.
+- `games/city-limits/src/{game,plugin,plans,catalog}.ts`: v1 simultaneous plans,
+  deterministic quotation, aggregate observations and public score tables.
+  `src/checkpoint.ts` stores persistent household and person fields between
+  turns. The referee restores a private copy before applying any plan.
+  `src/{resolve,finance,infrastructure,transport,work,services,population}.ts`
+  settle five fiscal, operating and demographic years per plan. `sim/` runs
+  scripted century matches with rotated starting positions outside the host.
 - `games/rps-n/src/`: simultaneous throws, aggregate points, manifest and public view.
 - `games/spy/src/`: roles, intelligence, public statements, teams, votes, missions,
   assassination, manifest and public view; rule tables support 5/7/9 seats.
@@ -281,7 +288,15 @@ States and semantics:
 
 States and semantics:
 
-- Catalog revisions are `1.0.0` for RPS, Spy and Chess and `3.3.0` for Battle
+- City Limits accepts 2–8 seats (default 4) and empty rules. In `plan` each
+  mayor commits one validated `match.plan` or caretaker. Orders are sealed
+  until everyone commits. Caretaker preserves standing settings without new
+  orders. Timeouts and exhausted retries use caretaker. Every resolution
+  settles five years and clears commitments. After 20 plans `terminal` ranks
+  exact weighted totals over 100 years, sharing equal places. Only settled
+  aggregates and orders are projected. Resident records and future randomness
+  stay outside live views.
+- Catalog revisions are `1.0.0` for RPS, Spy, City Limits and Chess and `3.3.0` for Battle
   Royale. RPS supports 2–10 seats; Spy supports 5/7/9; Chess supports 2; Battle
   Royale supports 2–30 (default 4). Each game has one implementation; unavailable
   revisions fail, so records made under an earlier revision render from their

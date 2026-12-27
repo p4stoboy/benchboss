@@ -1,0 +1,695 @@
+import { CATALOG } from "./catalog";
+import {
+  type Asset,
+  CREDIT,
+  type City,
+  type Department,
+  type Household,
+  type Person,
+  WARDS,
+  type Ward,
+  type World,
+  draw,
+  required,
+  split,
+} from "./model";
+
+const BASE_PAY = 1400;
+const LEGACY_BILL = CREDIT / 8;
+
+export function asset(id: string, kind: string, ward: number, to = -1): Asset {
+  const def = CATALOG[kind];
+  if (!def) throw Error(`Unknown asset ${kind}`);
+  return {
+    id,
+    kind,
+    ward,
+    to,
+    department: def.department,
+    capacity: def.capacity,
+    upkeep: def.upkeep * CREDIT,
+    condition: 100,
+    site: def.target === "site",
+    retrofit: false,
+    infill: false,
+    sales: 0,
+    surplus: 0,
+    reverseSlots: 0,
+    secondary: def.secondary ?? 0,
+    wear: 0,
+    privateUntil: 0,
+    balance: 0,
+    partner: -1,
+    station: "",
+    allocated: 0,
+    spent: 0,
+    crew: def.upkeep * 10,
+    hires: 0,
+    potential: 0,
+    slots: 0,
+    used: 0,
+    power: 0,
+    wage: 0,
+    orders: 0,
+    posts: 0,
+    filled: 0,
+    unmatched: false,
+  };
+}
+
+const startingCapacity = [
+  // Shops, factories, offices, clinics, schools, culture, fire and police, bus.
+  [160, 0, 200, 700, 90, 500, 600, 160],
+  [60, 260, 40, 400, 70, 300, 500, 80],
+  [100, 0, 60, 600, 65, 450, 600, 80],
+  [120, 100, 40, 500, 110, 400, 500, 120],
+] as const;
+
+// One maintained primary per ward and department. Each dependent uses its
+// primary's staffing and condition, with a separate load and booking ledger.
+export function initialAssets(): Asset[] {
+  const list: Asset[] = [];
+  for (const [
+    ward,
+    [shops, factory, office, clinic, school, culture, coverage, bus],
+  ] of startingCapacity.entries()) {
+    const groups: Partial<Record<Department, string>> = {};
+    const add = (kind: string, capacity: number, municipal = true, to = -1) => {
+      if (!capacity) return;
+      const def = kind === "grid" ? "substation" : kind === "business_grid" ? "shops" : kind;
+      const a = asset(`legacy-${ward}-${kind}`, def, ward, to);
+      a.kind = kind;
+      a.capacity = capacity;
+      a.site = false;
+      if (municipal) {
+        groups[a.department] ??= a.id;
+        a.group = groups[a.department];
+      }
+      a.upkeep = a.group === a.id ? LEGACY_BILL : 0;
+      a.crew = Number(a.group === a.id);
+      list.push(a);
+    };
+    add("flats", 220, false);
+    add("public_homes", 50);
+    add("shops", shops, false);
+    add("factory", factory, false);
+    add("office", office, false);
+    add("business_grid", 600);
+    if (ward === 3) add("freight_yard", 160);
+    add("clinic", clinic);
+    add("childcare", 35);
+    add("elder_care", 100);
+    add("school", school);
+    add("arts_hall", culture);
+    add("fire_station", coverage);
+    add("police_station", coverage);
+    add("bus", bus, true, (ward + 1) % 4);
+    add("waterworks", 300);
+    add("sewers", 300);
+    add("gas_plant", 650);
+    add("grid", 300);
+  }
+  return list;
+}
+
+export function bill(a: Asset, payPct: number) {
+  return a.upkeep + (a.crew * BASE_PAY * (payPct - 100)) / 100;
+}
+
+const priority: Record<Department, number> = {
+  utilities: 0,
+  transport: 1,
+  health: 2,
+  education: 3,
+  safety: 4,
+  housing: 5,
+  economy: 6,
+  culture: 7,
+};
+const byId = (a: Asset, b: Asset) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const pay = (a: Asset, city: City) => (a.privateUntil > 0 ? BASE_PAY : (BASE_PAY * city.pay) / 100);
+
+interface Applicant {
+  person: Person;
+  rank: number;
+  minimum: number;
+}
+interface Labour {
+  skilled: number;
+  applicants: Applicant[];
+}
+
+function localLabour(world: World, city: City) {
+  const wards: Labour[] = city.wards.map((w) => {
+    w.traffic = 0;
+    return { skilled: 0, applicants: [] };
+  });
+  for (const h of city.households) {
+    const pool = required(wards[h.ward]);
+    for (const p of h.members) {
+      p.job = -1;
+      p.workplace = -1;
+      p.wage = 0;
+      p.tax = 0;
+      p.fare = 0;
+      p.commuteFare = 0;
+      p.trained = false;
+      p.educated = false;
+      p.treated = false;
+      p.mobile = false;
+      p.safe = false;
+      p.culture = false;
+      p.cared = false;
+      if (p.age < 18 || p.age >= 65 || !p.skill) continue;
+      pool.skilled++;
+      if (p.absent) continue;
+      const threshold = draw(world.seed, 0, 1, p.id) % 100;
+      pool.applicants.push({
+        person: p,
+        rank: draw(world.seed, world.year, 2, p.id),
+        minimum: threshold < 60 ? 1260 : threshold < 90 ? 1400 : 1540,
+      });
+    }
+  }
+  for (const pool of wards)
+    pool.applicants.sort((a, b) => a.rank - b.rank || a.person.id - b.person.id);
+  return wards;
+}
+
+interface Operation {
+  bill: number;
+  payroll: number;
+  target: number;
+}
+function operate(city: City, a: Asset, year: number, pool: Labour): Operation {
+  const salary = pay(a, city);
+  const target = salary * a.crew;
+  const full = bill(a, a.privateUntil > 0 ? 100 : city.pay);
+  if (a.privateUntil > 0) {
+    const afterLevy = a.balance - city.levy * a.crew;
+    a.allocated = Math.max(0, Math.min(full, afterLevy));
+    if (a.allocated < full) a.privateUntil = year;
+  }
+  if (!a.condition) return { bill: full, payroll: 0, target };
+  const maintenance = Math.floor(a.upkeep / 4);
+  const inputs = a.upkeep - maintenance - BASE_PAY * a.crew;
+  const maintained = Math.floor((maintenance * a.allocated) / full);
+  const supplied = Math.floor((inputs * a.allocated) / full);
+  a.wear = Math.ceil((10 * (maintenance - maintained)) / maintenance);
+  const available = a.allocated - maintained - supplied;
+  const limit = Math.min(a.crew, Math.ceil(available / salary));
+  const ward = a.to >= 0 ? Math.min(a.ward, a.to) : a.ward;
+  let payroll = 0;
+  for (let i = pool.applicants.length - 1; i >= 0 && a.hires < limit; i--) {
+    const candidate = required(pool.applicants[i]);
+    if (candidate.minimum > salary) continue;
+    pool.applicants.splice(i, 1);
+    const p = candidate.person;
+    p.job = city.id;
+    p.workplace = ward;
+    p.mobile = true;
+    p.wage = Math.min(salary, available - payroll);
+    payroll += p.wage;
+    a.hires++;
+  }
+  // External restart service can keep an otherwise empty ward habitable.
+  if (!pool.skilled && a.group && (a.department === "utilities" || a.department === "health")) {
+    payroll = Math.min(available, target);
+  }
+  if (a.privateUntil > 0) {
+    const levies = city.levy * a.hires;
+    city.ledger.levies += levies;
+    a.balance -= maintained + supplied + payroll + levies;
+  } else a.spent = maintained + supplied + payroll;
+  return { bill: full, payroll, target };
+}
+
+function potential(nameplate: number, a: Asset, op: Operation | undefined) {
+  const conditionLimit = Math.floor((nameplate * a.condition) / 100);
+  return op
+    ? Math.min(
+        conditionLimit,
+        Math.floor((nameplate * a.allocated) / op.bill),
+        Math.floor((nameplate * op.payroll) / op.target),
+      )
+    : conditionLimit;
+}
+
+function houses(city: City, ward: Ward) {
+  ward.supported = 0;
+  ward.market = 0;
+  for (const a of city.assets) {
+    if (a.ward !== ward.id) continue;
+    if (a.kind === "public_homes") ward.supported += a.potential;
+    else if (a.kind === "flats" || a.kind === "tower") ward.market += a.potential;
+  }
+  const tenants: { public: Household[]; market: Household[]; none: Household[] } = {
+    public: [],
+    market: [],
+    none: [],
+  };
+  for (const h of city.households) if (h.ward === ward.id) tenants[h.home].push(h);
+  const longest = (a: Household, b: Household) => b.tenure - a.tenure || a.id - b.id;
+  for (const category of ["public", "market"] as const) {
+    const max = category === "public" ? ward.supported : ward.market;
+    const list = tenants[category];
+    if (list.length <= max) continue;
+    for (const h of list.sort(longest).splice(max)) {
+      h.home = "none";
+      h.tenure = 0;
+      tenants.none.push(h);
+    }
+  }
+  for (const h of tenants.none.sort(longest)) {
+    if (tenants.public.length < ward.supported) h.home = "public";
+    else if (tenants.market.length < ward.market) h.home = "market";
+    else break;
+    h.tenure = 0;
+    tenants[h.home].push(h);
+  }
+}
+
+export function staff(world: World) {
+  for (const city of world.cities) {
+    const labour = localLabour(world, city);
+    const operating: Record<string, Operation> = {};
+    const primary: Record<string, Asset> = {};
+    const overtime = city.active.find((o) => o.id === "overtime")?.asset;
+    for (const a of city.assets) {
+      a.hires = 0;
+      a.spent = 0;
+      a.used = 0;
+      a.wear = 0;
+      a.power = 0;
+      a.reverseSlots = 0;
+    }
+    const works = city.assets.filter((a) => a.upkeep > 0);
+    works.sort(
+      (a, b) =>
+        pay(b, city) - pay(a, city) ||
+        priority[a.department] - priority[b.department] ||
+        byId(a, b),
+    );
+    for (const a of works) {
+      primary[a.id] = a;
+      const ward = a.to >= 0 ? Math.min(a.ward, a.to) : a.ward;
+      operating[a.id] = operate(city, a, world.year, required(labour[ward]));
+    }
+    for (const a of city.assets) {
+      const owner = a.group ? required(primary[a.group]) : a;
+      a.condition = owner.condition;
+      const op = operating[owner.id];
+      a.potential = potential(a.capacity + (a.id === overtime ? 60 : 0), owner, op);
+      a.slots = a.potential;
+      a.secondary = potential(CATALOG[a.kind]?.secondary ?? 0, owner, op);
+    }
+    for (const ward of city.wards) {
+      const connections = city.assets.find((a) => a.ward === ward.id && a.kind === "business_grid");
+      if (connections) {
+        const firms = city.assets.filter(
+          (a) => !a.site && a.ward === ward.id && ["shops", "factory", "office"].includes(a.kind),
+        );
+        const jobs = firms.reduce((n, a) => n + a.potential, 0);
+        if (jobs > connections.potential) {
+          const caps = split(
+            connections.potential,
+            firms.map((a) => a.potential),
+          );
+          for (const [i, firm] of firms.entries()) {
+            firm.potential = required(caps[i]);
+            firm.slots = firm.potential;
+          }
+        }
+      }
+      houses(city, ward);
+    }
+  }
+}
+
+interface Load {
+  quantity: number;
+  weight: number;
+  received: number;
+  deliver: (units: number) => void;
+}
+interface Address {
+  occupiedPublic: number;
+  occupiedMarket: number;
+  poweredPublic: number;
+  poweredMarket: number;
+  water: number;
+  delivery: number;
+  sewers: number;
+}
+interface Grid {
+  city: City;
+  tiers: Load[][][];
+  addresses: Address[];
+  gas: Asset[];
+  solar: Asset[];
+  available: number;
+  requested: number;
+  backup: number;
+  imported: number;
+  sold: number;
+  intertie: number;
+  rank: number;
+}
+
+function emergency(city: City, ward: number, kind: string) {
+  return city.emergency.some((o) => o.id === kind && o.ward === WARDS[ward])
+    ? required(CATALOG[kind]).capacity
+    : 0;
+}
+
+// Insert occupied homes before vacancies. Each residential class has stable
+// address order shared by grid, generation, clean water and sanitation.
+function prepareGrid(world: World, city: City): Grid {
+  const tiers = Array.from({ length: 8 }, () => city.wards.map((): Load[] => []));
+  const addresses = city.wards.map(
+    (w): Address => ({
+      occupiedPublic: 0,
+      occupiedMarket: 0,
+      poweredPublic: 0,
+      poweredMarket: 0,
+      water: 0,
+      delivery: emergency(city, w.id, "water_delivery"),
+      sewers: 0,
+    }),
+  );
+  const backup = city.wards.map((w) => emergency(city, w.id, "backup_power"));
+  const grid: Grid = {
+    city,
+    tiers,
+    addresses,
+    gas: [],
+    solar: [],
+    available: 0,
+    requested: 0,
+    backup: 0,
+    imported: 0,
+    sold: 0,
+    intertie: 0,
+    rank: draw(world.seed, world.year, 3, city.id),
+  };
+  function request(
+    tier: number,
+    ward: number,
+    count: number,
+    weight: number,
+    deliver: Load["deliver"],
+  ) {
+    if (count)
+      required(required(tiers[tier])[ward]).push({ quantity: count, received: 0, weight, deliver });
+  }
+  const connectors = [0, 0, 0, 0];
+  const flats = [0, 0, 0, 0];
+  for (const a of [...city.assets].sort(byId)) {
+    const { ward, kind, potential } = a;
+    function load(
+      tier: number,
+      output: "slots" | "reverseSlots" | "secondary",
+      count: number,
+      perPower = 10,
+      origin = ward,
+    ) {
+      a[output] = 0;
+      request(tier, origin, Math.ceil(count / perPower), 1, (units) => {
+        a.power += units;
+        a[output] = Math.min(count, units * perPower);
+      });
+    }
+    switch (kind) {
+      case "solar":
+      case "gas_plant":
+        grid.available += potential;
+        (kind === "solar" ? grid.solar : grid.gas).push(a);
+        break;
+      case "grid":
+      case "substation":
+        connectors[ward] = required(connectors[ward]) + potential;
+        if (kind === "substation") grid.intertie += potential;
+        break;
+      case "flats":
+        flats[ward] = required(flats[ward]) + potential;
+        break;
+      case "public_homes":
+      case "tower":
+      case "park":
+      case "business_grid":
+        break;
+      case "waterworks":
+      case "sewers":
+        load(0, "slots", potential);
+        break;
+      case "school":
+      case "college":
+        load(3, "slots", potential);
+        break;
+      case "library":
+        load(3, "secondary", a.secondary);
+        load(5, "slots", potential);
+        break;
+      case "cycleway":
+        a.reverseSlots = potential;
+        break;
+      case "bus":
+      case "metro":
+        load(4, "slots", potential);
+        load(4, "reverseSlots", potential, 10, a.to);
+        break;
+      case "factory":
+      case "shops":
+      case "office":
+      case "research_park":
+        load(6, "slots", Math.min(potential, a.orders), kind === "factory" ? 5 : 10);
+        break;
+      default:
+        load(
+          a.department === "health" || a.department === "safety"
+            ? 1
+            : a.department === "transport"
+              ? 4
+              : 5,
+          "slots",
+          potential,
+        );
+    }
+  }
+  for (const h of city.households) {
+    h.serviced = false;
+    h.water = false;
+    if (h.home === "public") required(addresses[h.ward]).occupiedPublic++;
+    else if (h.home === "market") required(addresses[h.ward]).occupiedMarket++;
+  }
+  for (const w of city.wards) {
+    const at = required(addresses[w.id]);
+    let remaining = required(connectors[w.id]);
+    let ordinary = required(flats[w.id]);
+    function homes(tier: number, supported: number, market: number) {
+      const supply = Math.min(supported, remaining);
+      remaining -= supply;
+      request(tier, w.id, supply, 1, (n) => {
+        at.poweredPublic += n;
+      });
+      const connected = Math.min(remaining, market);
+      remaining -= connected;
+      const single = Math.min(ordinary, connected);
+      ordinary -= single;
+      request(tier, w.id, single, 1, (n) => {
+        at.poweredMarket += n;
+      });
+      request(tier, w.id, connected - single, 2, (n) => {
+        at.poweredMarket += n;
+      });
+    }
+    homes(2, at.occupiedPublic, at.occupiedMarket);
+    homes(7, w.supported - at.occupiedPublic, w.market - at.occupiedMarket);
+  }
+  for (const tier of tiers) {
+    for (const [ward, loads] of tier.entries()) {
+      for (const load of loads) {
+        load.received = Math.min(load.quantity, Math.floor(required(backup[ward]) / load.weight));
+        const local = load.received * load.weight;
+        backup[ward] = required(backup[ward]) - local;
+        grid.backup += local;
+        grid.requested += load.quantity * load.weight - local;
+      }
+    }
+  }
+  return grid;
+}
+
+const BLOCK = 40;
+function trade(grids: Grid[]) {
+  const buyers = grids.filter((g) => g.city.active.some((o) => o.id === "power_order"));
+  const sellers = grids.filter((g) => g.city.active.some((o) => o.id === "power_offer"));
+  const shortage = (g: Grid) => g.requested - g.available - g.imported;
+  const surplus = (g: Grid) => g.available - g.requested - g.sold;
+  const tie = (a: Grid, b: Grid) => a.rank - b.rank || a.city.id - b.city.id;
+  for (let round = 0; round < 3; round++) {
+    buyers.sort((a, b) => shortage(b) - shortage(a) || tie(a, b));
+    for (const buyer of buyers) {
+      if (shortage(buyer) < BLOCK || buyer.imported + BLOCK > buyer.intertie) continue;
+      sellers.sort((a, b) => surplus(b) - surplus(a) || tie(a, b));
+      const seller = sellers.find(
+        (s) => surplus(s) >= BLOCK && s.sold + BLOCK <= Math.min(s.intertie, 3 * BLOCK),
+      );
+      if (!seller) return;
+      buyer.imported += BLOCK;
+      seller.sold += BLOCK;
+      buyer.city.ledger.imports += CREDIT;
+      seller.city.ledger.exports += CREDIT;
+    }
+  }
+}
+
+function power(grid: Grid, year: number) {
+  const { city, requested, backup, available, sold, imported } = grid;
+  let left = available + imported - sold;
+  const full = left >= requested;
+  for (const tier of grid.tiers) {
+    if (full) {
+      for (const loads of tier)
+        for (const load of loads) {
+          left -= (load.quantity - load.received) * load.weight;
+          load.received = load.quantity;
+        }
+    } else {
+      const cursor = [0, 0, 0, 0];
+      let changed = true;
+      while (left > 0 && changed) {
+        changed = false;
+        for (let i = 0; i < 4 && left; i++) {
+          const ward = (year + i) % 4;
+          const loads = required(tier[ward]);
+          while (required(cursor[ward]) < loads.length) {
+            const load = required(loads[required(cursor[ward])]);
+            if (load.received < load.quantity && left >= load.weight) {
+              load.received++;
+              left -= load.weight;
+              changed = true;
+              break;
+            }
+            cursor[ward] = required(cursor[ward]) + 1;
+          }
+        }
+      }
+    }
+    for (const loads of tier) for (const load of loads) load.deliver(load.received);
+  }
+  city.ledger.demand = requested + backup;
+  city.ledger.power = available + imported - sold - left + backup;
+  // A stranded import left over after tower pairing cannot reduce local generation below zero.
+  let generated = Math.max(0, available - left);
+  for (const plant of [...grid.solar, ...grid.gas]) {
+    plant.used = Math.min(plant.potential, generated);
+    generated -= plant.used;
+  }
+  for (const a of city.assets) {
+    const at = required(grid.addresses[a.ward]);
+    if (a.kind === "waterworks") at.water += a.slots;
+    if (a.kind === "sewers") at.sewers += a.slots;
+  }
+}
+
+function connect(grid: Grid, w: Ward, fromBasin: number) {
+  const at = required(grid.addresses[w.id]);
+  const water = Math.min(w.market + w.supported, fromBasin + at.delivery);
+  grid.city.ledger.water += water;
+  let sanitary = Math.min(at.sewers, water);
+  w.servicedPublic = 0;
+  w.servicedMarket = 0;
+  const serve = (key: "Public" | "Market", count: number) => {
+    const seats = Math.min(count, sanitary);
+    const served = Math.min(seats, at[`powered${key}`]);
+    w[`serviced${key}`] += served;
+    at[`powered${key}`] -= served;
+    sanitary -= seats;
+  };
+  serve("Public", at.occupiedPublic);
+  serve("Market", at.occupiedMarket);
+  serve("Public", w.supported - at.occupiedPublic);
+  serve("Market", w.market - at.occupiedMarket);
+  const all = at.occupiedPublic + at.occupiedMarket;
+  const everyone =
+    w.servicedPublic >= at.occupiedPublic && w.servicedMarket >= at.occupiedMarket && water >= all;
+  const housed: Household[] = [];
+  for (const h of grid.city.households) {
+    if (h.ward !== w.id || h.home === "none") continue;
+    if (everyone) {
+      h.water = true;
+      h.serviced = true;
+    } else housed.push(h);
+  }
+  housed.sort((a, b) => a.id - b.id);
+  let supported = 0;
+  let market = 0;
+  for (const h of housed) {
+    if (h.home === "public") {
+      h.water = supported < water;
+      h.serviced = supported++ < w.servicedPublic;
+    } else {
+      h.water = at.occupiedPublic + market < water;
+      h.serviced = market++ < w.servicedMarket;
+    }
+  }
+}
+
+export function dispatch(world: World) {
+  const grids = world.cities.map((city) => prepareGrid(world, city));
+  trade(grids);
+  const claims: number[] = [];
+  for (const grid of grids) {
+    power(grid, world.year);
+    for (const w of grid.city.wards) {
+      const at = required(grid.addresses[w.id]);
+      claims.push(Math.max(0, Math.min(at.water, w.market + w.supported - at.delivery)));
+    }
+  }
+  const total = claims.reduce((a, b) => a + b, 0);
+  const basin = 1120 * grids.length;
+  const water = total <= basin ? claims : split(basin, claims);
+  for (const grid of grids) {
+    grid.city.ledger.water = 0;
+    for (const w of grid.city.wards) connect(grid, w, required(water[grid.city.id * 4 + w.id]));
+  }
+}
+
+export function exposure(world: World) {
+  const pollution = world.cities.map((city) => city.wards.map(() => ({ source: 0, parks: 0 })));
+  let emissions = 0;
+  for (const city of world.cities) {
+    const conditions: Record<string, number> = {};
+    for (const a of city.assets) {
+      const ward = required(city.wards[a.ward]);
+      const local = required(required(pollution[city.id])[a.ward]);
+      const raw =
+        a.kind === "factory"
+          ? Math.ceil(a.filled / 5)
+          : a.kind === "gas_plant"
+            ? Math.ceil(a.used / 20)
+            : 0;
+      const amount = a.retrofit ? Math.ceil(raw / 2) : raw;
+      emissions += amount;
+      local.source += amount;
+      if (a.kind === "park" && a.slots > 0) local.parks++;
+      if (a.kind === "arena") ward.traffic += a.used;
+      a.condition = Math.max(0, a.condition - a.wear);
+      if (a.group === a.id) conditions[a.id] = a.condition;
+    }
+    for (const a of city.assets) if (a.group) a.condition = required(conditions[a.group]);
+  }
+  const background = Math.floor(emissions / (8 * world.cities.length));
+  for (const city of world.cities) {
+    const local = required(pollution[city.id]);
+    for (const ward of city.wards) {
+      const { source, parks } = required(local[ward.id]);
+      const adjacent =
+        required(local[(ward.id + 3) % 4]).source + required(local[(ward.id + 1) % 4]).source;
+      ward.air = source + background + Math.floor(adjacent / 8);
+      ward.noise = Math.max(0, Math.floor(ward.traffic / 20) - 3 * parks);
+      ward.clean = ward.air <= 70 && ward.noise <= 20;
+    }
+  }
+}

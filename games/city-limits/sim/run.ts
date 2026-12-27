@@ -1,0 +1,153 @@
+import { mkSeatId } from "@benchboss/core";
+import { required } from "../src/model";
+import { quote } from "../src/plans";
+import { type Receipt, createWorld, resolve } from "../src/resolve";
+import { type Strategy, strategies, strategy } from "./strategies";
+type Variant = "baseline" | "no-transport" | "no-flats" | "cautious" | "mirror" | "faceoff";
+interface Fixture {
+  variant?: Variant;
+  seed: string;
+  lineup: Strategy[];
+}
+export function fixtures(rounds: number): Fixture[] {
+  const out: Fixture[] = [];
+  // A circle schedule pairs every policy head-to-head. Larger fields use
+  // balanced circular windows with a new permutation for each block.
+  for (let b = 0; b < rounds; b++) {
+    const rotation = [...strategies];
+    for (let round = 0; round < 7; round++) {
+      for (let i = 0; i < 4; i++) {
+        const lineup = [required(rotation[i]), required(rotation[7 - i])];
+        const seed = `pair:${b}:${round}:${i}`;
+        out.push({ lineup, seed }, { lineup: lineup.slice().reverse(), seed });
+      }
+      rotation.splice(1, 0, required(rotation.pop()));
+    }
+    for (let n = 3; n <= 8; n++) {
+      const permutations = [
+        [0, 1, 2, 3, 4, 5, 6, 7],
+        [5, 1, 7, 4, 2, 0, 6, 3],
+        [3, 6, 1, 4, 0, 7, 2, 5],
+        [4, 6, 0, 3, 7, 5, 2, 1],
+      ];
+      const order = required(permutations[b % permutations.length]);
+      for (let i = 0; i < 8; i++) {
+        const lineup = Array.from({ length: n }, (_, k) =>
+          required(strategies[required(order[(i + k) % 8])]),
+        );
+        const seed = `field:${b}:${n}:${i}`;
+        out.push({ lineup, seed }, { lineup: lineup.slice().reverse(), seed });
+      }
+    }
+  }
+  return out;
+}
+// Same starting world and opponents. Remove only the specified orders after
+// candidate selection. Later plans react to the changed world as usual.
+export function controls(rounds: number): Fixture[] {
+  const out: Fixture[] = [];
+  for (const fixture of fixtures(rounds)) {
+    const lineup = fixture.lineup;
+    if (![2, 8].includes(lineup.length)) continue;
+    if (lineup.includes("transit"))
+      out.push({ ...fixture, variant: "no-transport" }, { ...fixture, variant: "no-flats" });
+    if (lineup.includes("balanced")) out.push({ ...fixture, variant: "cautious" });
+  }
+  for (const n of [2, 4, 8])
+    for (let i = 0; i < rounds * 4; i++)
+      out.push({ seed: `mirror:${i}:${n}`, lineup: Array(n).fill("caretaker"), variant: "mirror" });
+  return out;
+}
+export function simulate({ seed, lineup, variant = "baseline" }: Fixture) {
+  const world = createWorld(
+    lineup.map((_, i) => mkSeatId(i)),
+    seed,
+  );
+  const rows: Receipt[] = [];
+  const counts = lineup.map(() => 0);
+  const actions = lineup.map((): Record<string, number> => ({}));
+  while (world.year < 100) {
+    const plans = world.cities.map((c) => {
+      const policy = required(lineup[c.id]);
+      const p = strategy(
+        world,
+        c,
+        policy,
+        (variant === "cautious" || variant === "faceoff") && policy === "balanced",
+      );
+      if (policy === "transit" && p.kind === "plan") {
+        if (variant === "no-transport" || variant === "faceoff")
+          p.orders = p.orders.filter(
+            (o) =>
+              !["cycleway", "bus", "metro", "station", "rail_pact", "fare_relief"].includes(o.id),
+          );
+        if (variant === "no-flats") p.orders = p.orders.filter((o) => o.id !== "flats");
+      }
+      const q = quote(world, c, p);
+      if (!q.ok) throw Error(`${seed}: ${q.reason}`);
+      counts[c.id] = (counts[c.id] ?? 0) + q.orders.length;
+      const uses = required(actions[c.id]);
+      for (const o of q.orders) uses[o.id] = (uses[o.id] ?? 0) + 1;
+      return p.kind === "plan" ? { ...p, orders: q.orders } : p;
+    });
+    rows.push(...resolve(world, plans));
+  }
+  return world.cities.map((c) => {
+    const years = rows.filter((r) => r.city === c.id);
+    return {
+      seed,
+      variant,
+      n: lineup.length,
+      city: c.id,
+      strategy: required(lineup[c.id]),
+      orders: counts[c.id],
+      actions: actions[c.id],
+      score: c.score / 1000000,
+      rank: 1 + world.cities.filter((x) => x.score > c.score).length,
+      ratings: c.totals.map((x) => x / 10000),
+      snapshots: years
+        .filter((y) => [1, 5, 20, 50, 100].includes(y.year))
+        .map((y) => [
+          y.year,
+          y.people,
+          y.ledger.jobs,
+          y.pool,
+          y.raw / y.year / 10000,
+          y.cash / 25000,
+        ]),
+      shortfallYears: years.filter(
+        (y) =>
+          y.ledger.upkeep >
+          y.ledger.open +
+            y.ledger.loan -
+            y.ledger.capital -
+            y.ledger.held -
+            y.ledger.debtPaid -
+            y.escrow,
+      ).length,
+      births: years.reduce((s, y) => s + y.ledger.births, 0),
+      deaths: years.reduce((s, y) => s + y.ledger.deaths, 0),
+      directMoves: years.reduce((s, y) => s + y.ledger.outgoing, 0),
+      outsideArrivals: years.reduce((s, y) => s + y.ledger.arrivals, 0),
+      commuterYears: years.reduce((s, y) => s + y.ledger.commuters, 0),
+      directNet: years.reduce((s, y) => s + y.ledger.incoming - y.ledger.outgoing, 0),
+      outsideNet: years.reduce((s, y) => s + y.ledger.arrivals - y.ledger.departures, 0),
+    };
+  });
+}
+
+if (import.meta.main) {
+  const [rounds = 1, shard = 0, shards = 1] = Bun.argv.slice(2).map(Number);
+  const scheduled: Fixture[] =
+    Bun.argv[5] === "controls"
+      ? controls(rounds)
+      : Bun.argv[5] === "faceoff"
+        ? fixtures(rounds)
+            .filter((f) => f.lineup.length === 8)
+            .map((f) => ({ ...f, variant: "faceoff" }))
+        : fixtures(rounds);
+  for (const [i, f] of scheduled.entries()) {
+    if (i % shards !== shard) continue;
+    console.log(JSON.stringify(simulate(f)));
+  }
+}

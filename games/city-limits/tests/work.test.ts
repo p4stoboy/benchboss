@@ -1,0 +1,289 @@
+import { describe, expect, it } from "bun:test";
+import { mkSeatId } from "@benchboss/core";
+import { asset } from "../src/infrastructure";
+import { resident } from "../src/migration";
+import { CREDIT, type City, type Household, type Person, required } from "../src/model";
+import { createWorld } from "../src/resolve";
+import { forecast, serve } from "../src/services";
+import { copyRoutes, journey, routes } from "../src/transport";
+import { accounts, demand, work } from "../src/work";
+
+// Start with no assets, market participants or transport. Each fixture
+// introduces just the constraints it exercises.
+function fixture(size = 2) {
+  const world = createWorld(
+    Array.from({ length: size }, (_, i) => mkSeatId(i)),
+    "work",
+  );
+  world.year = 1;
+  for (const c of world.cities) {
+    c.households = [];
+    c.assets = [];
+  }
+  const home = (city: City, ward: number, ...members: Person[]) => {
+    const h: Household = {
+      id: world.nextId++,
+      ward,
+      members,
+      home: "market",
+      tenure: 0,
+      serviced: true,
+      water: true,
+      income: 0,
+      rent: 0,
+      gap: 0,
+      stress: false,
+      affordable: false,
+    };
+    city.households.push(h);
+    return h;
+  };
+  const add = (city: City, kind: string, ward: number, slots: number, to = -1) => {
+    const a = asset(`a${city.assets.length}`, kind, ward, to);
+    a.slots = slots;
+    a.potential = slots;
+    city.assets.push(a);
+    return a;
+  };
+  const link = (from: City, to: City, service?: "clinic" | "school", hold = CREDIT) => {
+    if (service === undefined) {
+      const station = add(from, "station", 0, 1);
+      const pact = add(from, "rail_pact", 0, 10);
+      pact.station = station.id;
+      pact.partner = to.id;
+    }
+    from.pacts.push({
+      id: `p${to.id}`,
+      kind: service ? "care_pact" : "rail_pact",
+      service,
+      partner: to.id,
+      station: "",
+      start: 1,
+      end: 5,
+      hold,
+    });
+  };
+  return { world, a: required(world.cities[0]), b: required(world.cities[1]), home, add, link };
+}
+
+describe("Hiring and production", () => {
+  it("commuters consume a real terminal seat, pay home income tax and pay the host levy once", () => {
+    const { world, a, b, home, add, link } = fixture();
+    const workers = [resident(world, 35, 2), resident(world, 42, 2)];
+    home(a, 0, ...workers);
+    const office = add(b, "office", 0, 10);
+    link(a, b);
+    link(b, a);
+    a.incomeTax = 12;
+    b.incomeTax = 8;
+    const network = routes(world);
+    demand(world);
+    work(world, network);
+    accounts(world);
+    const commuter = required(workers.find((p) => p.job === b.id));
+    expect(journey(network, 0, 0, 1, 0)).toBeUndefined();
+    expect(commuter.commuteFare).toBeGreaterThan(0);
+    expect(a.ledger.incomeTax).toBe(Math.floor((commuter.wage * a.incomeTax) / 100));
+    expect(b.ledger.incomeTax).toBe(0);
+    expect(a.ledger.levies).toBe(0);
+    expect(b.ledger.levies).toBe(b.levy);
+    expect(a.ledger.commuters).toBe(1);
+    expect(b.ledger.jobs).toBe(1);
+    expect(office.filled).toBe(1);
+  });
+
+  it("keeps absent, already employed and underqualified workers out of skilled vacancies", () => {
+    const { world, a, home, add } = fixture();
+    const crew = resident(world, 33, 1);
+    crew.job = a.id;
+    crew.wage = 700;
+    const absent = resident(world, 32, 1);
+    absent.absent = true;
+    const trainee = resident(world, 28);
+    home(a, 0, crew, absent, trainee);
+    const office = add(a, "office", 0, 20);
+    const college = add(a, "college", 0, 2);
+    demand(world);
+    work(world, routes(world));
+    serve(world, routes(world));
+    expect(office.filled).toBe(0);
+    expect(crew.wage).toBe(700);
+    expect(absent.job).toBe(-1);
+    expect(trainee.skill).toBe(0);
+    expect(trainee.job).toBe(-1);
+    expect(college.used).toBe(2);
+  });
+
+  it("loses stranded orders, reacts to unfilled vacancies and never charges a levy for lost output", () => {
+    const { world, a, home, add } = fixture();
+    for (let i = 0; i < 4; i++) home(a, 0, resident(world, 32));
+    const open = add(a, "shops", 0, 10);
+    const dark = add(a, "shops", 0, 10);
+    dark.slots = 0;
+    a.spending = 8000;
+    demand(world);
+    work(world, routes(world));
+    expect(dark.orders).toBeGreaterThan(0);
+    expect(dark.filled).toBe(0);
+    expect(dark.sales).toBe(0);
+    expect(open.filled).toBe(open.orders);
+    expect(a.ledger.levies).toBe(open.filled * a.levy);
+    const wage = open.wage;
+    a.spending = 20000;
+    demand(world);
+    work(world, routes(world));
+    expect(open.posts).toBeGreaterThan(open.filled);
+    demand(world);
+    expect(open.wage).toBeGreaterThan(wage);
+  });
+
+  it("limits rebates to net new jobs even when two factories compete for the same employees", () => {
+    for (const baseline of [0, 3, 6, 9]) {
+      const { world, a, home, add } = fixture();
+      for (let i = 0; i < 6; i++) home(a, 0, resident(world, 28));
+      a.baseline = baseline;
+      a.active = a.orders = [{ id: "industry_subsidy", ward: "Centre" }];
+      add(a, "factory", 0, 3);
+      add(a, "factory", 0, 3);
+      demand(world);
+      work(world, routes(world));
+      expect(a.factories).toBe(6);
+      expect(a.ledger.programs).toBe(Math.max(0, 6 - baseline) * a.levy);
+      expect(a.ledger.levies).toBe(6 * a.levy);
+    }
+  });
+
+  it("leaves a disputed export award open and resolves a clear winner without double production", () => {
+    for (const tied of [true, false]) {
+      const { world, a, b, home, add } = fixture();
+      for (const city of [a, b]) {
+        for (let i = 0; i < 4; i++) home(city, 0, resident(world, 25));
+        city.active = [{ id: "export_bid" }];
+        add(city, "factory", 0, 4);
+        add(city, "freight_yard", 1, tied || city === a ? 4 : 2);
+      }
+      demand(world);
+      work(world, routes(world));
+      expect(a.wins).toBe(tied ? 0 : 1);
+      expect(b.wins).toBe(0);
+      expect(a.ledger.awards > 0).toBe(!tied);
+      expect(a.ledger.levies).toBe(b.ledger.levies);
+      expect(a.factories).toBe(b.factories);
+      expect(required(a.wards[0]).traffic > 0).toBe(!tied);
+    }
+  });
+});
+
+describe("Household accounts", () => {
+  it("reconciles fractional payroll cents at the city boundary including mixed wages", () => {
+    for (const tax of [8, 10, 12]) {
+      const { world, a, home } = fixture();
+      a.incomeTax = tax;
+      const workers = Array.from({ length: 101 }, (_, i) => {
+        const p = resident(world, 34, 1);
+        p.job = 0;
+        p.wage = 795 + 13 * i;
+        home(a, 0, p);
+        return p;
+      });
+      accounts(world);
+      const gross = workers.reduce((sum, p) => sum + p.wage, 0);
+      expect(a.ledger.incomeTax).toBe(Math.floor((gross * tax) / 100));
+      expect(workers.reduce((sum, p) => sum + p.tax, 0)).toBe(a.ledger.incomeTax);
+      expect(a.households.reduce((sum, h) => sum + h.income, 0) + a.ledger.incomeTax).toBe(gross);
+    }
+  });
+  it("pays aid only from funded holds while preserving eligible claims under austerity", () => {
+    for (const funded of [true, false]) {
+      const { world, a, home } = fixture();
+      const p = resident(world, 30);
+      p.job = 0;
+      p.wage = 1000;
+      p.fare = p.commuteFare = 100;
+      const tenant = home(a, 0, p);
+      const unemployed = home(a, 1, resident(world, 22));
+      unemployed.gap = 180;
+      a.incomeTax = 12;
+      a.propertyTax = 50;
+      a.orders = [{ id: "rent_aid", ward: "Centre" }, { id: "welfare" }];
+      a.active = funded ? a.orders : [];
+      accounts(world);
+      expect(tenant.affordable).toBe(funded);
+      expect(tenant.rent).toBe(funded ? 308 : 325);
+      expect(unemployed.income).toBe(funded ? 180 : 0);
+      expect(a.ledger.programs).toBe(funded ? 197 : 0);
+      expect(a.ledger.obligations).toBe(197);
+      expect(a.ledger.incomeTax).toBe(120);
+      expect(a.ledger.propertyTax).toBe(100);
+      expect(p.wage - p.tax - p.commuteFare).toBe(780);
+    }
+  });
+});
+
+describe("Service bookings", () => {
+  it("reserves paired response crews and whole elder claims without taking a partial place", () => {
+    const { world, a, home, add } = fixture();
+    const older = resident(world, 85);
+    home(a, 0, older);
+    const elder = add(a, "elder_care", 0, 1);
+    const fire = add(a, "fire_station", 0, 1);
+    const patrol = add(a, "police_station", 1, 1);
+    add(a, "dispatch", 0, 1);
+    const bus = add(a, "bus", 1, 1, 0);
+    serve(world, routes(world));
+    expect(older.cared).toBe(false);
+    expect(elder.used).toBe(0);
+    expect(older.safe).toBe(true);
+    expect(fire.used).toBe(1);
+    expect(patrol.used).toBe(1);
+    expect(bus.used).toBe(0);
+  });
+
+  it("serves locals before shuttle imports, shares spare places and settles only started blocks", () => {
+    const { world, a, b, home, add, link } = fixture(3);
+    const c = required(world.cities[2]);
+    const local = resident(world, 40);
+    home(a, 0, local);
+    const clinic = add(a, "clinic", 0, 26);
+    for (const city of [b, c]) {
+      link(city, a, "clinic", city === b ? CREDIT / 4 : CREDIT);
+      link(a, city, "clinic");
+      for (let i = 0; i < 20; i++) home(city, 0, resident(world, 40));
+    }
+    serve(world, routes(world));
+    const treated = (city: City) =>
+      city.households.filter((h) => h.members.some((p) => p.treated)).length;
+    expect(local.treated).toBe(true);
+    expect(treated(b)).toBe(10);
+    expect(treated(c)).toBe(15);
+    expect(clinic.used).toBe(clinic.slots);
+    expect(b.ledger.imports).toBe(CREDIT / 4);
+    expect(c.ledger.imports).toBe(CREDIT / 2);
+    expect(a.ledger.exports).toBe(b.ledger.imports + c.ledger.imports);
+  });
+
+  it("prevents exporting a temporary clinic or consuming a forecast in the real network", () => {
+    const { world, a, b, home, add, link } = fixture();
+    a.emergency = [{ id: "field_clinic", ward: "Centre" }];
+    link(a, b, "clinic");
+    link(b, a, "clinic");
+    const local = resident(world, 7);
+    const foreign = resident(world, 32);
+    home(a, 0, local);
+    home(b, 0, foreign);
+    const school = add(a, "school", 1, 1);
+    const bus = add(a, "bus", 0, 1, 1);
+    const network = routes(world);
+    const service = a.wards.map((w) => ({ pupils: Number(w.id === 0), seniors: 0, oldest: 0 }));
+    expect(forecast(a, copyRoutes(network), service)).toBe(10000);
+    expect(school.used).toBe(0);
+    expect(bus.used).toBe(0);
+    serve(world, network);
+    expect(local.treated).toBe(true);
+    expect(local.educated).toBe(true);
+    expect(foreign.treated).toBe(false);
+    expect(a.ledger.exports).toBe(0);
+    expect(bus.used).toBe(1);
+    expect(school.used).toBe(1);
+  });
+});

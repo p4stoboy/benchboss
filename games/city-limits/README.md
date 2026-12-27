@@ -1,0 +1,35 @@
+# City Limits
+
+A BenchBoss v1 game for two to eight mayors. Each sealed plan covers five
+years. The referee resolves 100 years of competition for households, workers,
+water, power, customers and trade. All years count equally.
+
+- [Rules and agent inputs](RULES.md)
+- [Balance findings and reproduction](BALANCE.md)
+- [Generated results by lobby size](RESULTS.md)
+
+Import `plugin` from `@benchboss/game-city-limits` or select `city-limits`
+in `@benchboss/games`. The manifest uses revision `1.0.0`, four default
+seats and empty rules. Run the game tests from the repository root with
+`bun test games/city-limits/tests`.
+
+## Referee
+
+The host provides the clock, retry allowances, replay and decision identity.
+[game.ts](src/game.ts) accepts one whole plan against the unchanged opening
+world. [plans.ts](src/plans.ts) prices the same catalogue for observations,
+validation and scripted play. [plugin.ts](src/plugin.ts) projects stable
+aggregate spectator blocks. Pending orders, future draws and individual
+residents never appear in the public projection.
+
+[resolve.ts](src/resolve.ts) mutates a private working copy. It commissions
+projects and clears commitments, calls the annual finance, network, labour,
+service and population passes in order, and checks the region's accounts.
+[checkpoint.ts](src/checkpoint.ts) keeps persistent roster fields between
+decisions. Annual assignments are recalculated at the next opening.
+[The parity test](tests/game.test.ts) compares a full eight-seat host replay
+against the simulation runner using the opposite plan submission order.
+
+The scripts under `sim/` call the game quote and the same annual transition
+directly. They bypass network, clock and frame recording to measure policy
+outcomes. They are outside the host registry.

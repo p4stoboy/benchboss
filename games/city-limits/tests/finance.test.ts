@@ -1,0 +1,104 @@
+import { describe, expect, it } from "bun:test";
+import { mkSeatId } from "@benchboss/core";
+import { distribute } from "../src/finance";
+import { CREDIT, type Order, type Plan, type World, draw, required } from "../src/model";
+import { quote } from "../src/plans";
+import { createWorld, resolve } from "../src/resolve";
+const start = () => createWorld([mkSeatId(0), mkSeatId(1)], "accounts");
+function settle(w: World, left: Order[], right: Order[] = []) {
+  const plans = w.cities.map((city, i): Plan => {
+    const p = {
+      kind: "plan",
+      budgets: "auto",
+      orders: i === 0 ? left : right,
+      message: "",
+    } as const;
+    const checked = quote(w, city, p);
+    if (!checked.ok) throw Error(checked.reason);
+    return { ...p, orders: checked.orders };
+  });
+  return resolve(w, plans).filter((r) => r.city === 0);
+}
+describe("Annual municipal accounts", () => {
+  it("spends every assignable cent without violating caps or zero shares", () => {
+    for (let i = 0; i < 1000; i++) {
+      const funds = draw(7, i, 1, 0) % 4000000;
+      const bills = Array.from({ length: 8 }, (_, j) => draw(7, i, 2, j) % 500000);
+      const weights = bills.map((_, j) => draw(11, i, 3, j) % 5);
+      const awards = distribute(funds, weights, bills);
+      expect(
+        awards.every((v, j) => v >= 0 && v <= required(bills[j]) && (v === 0 || weights[j])),
+      ).toBeTrue();
+      const eligible = bills.reduce((s, v, j) => s + (weights[j] ? v : 0), 0);
+      expect(awards.reduce((a, b) => a + b, 0)).toBe(Math.min(funds, eligible));
+    }
+  });
+  it("applies construction and debt once, preserves receipts and returns idle emergency escrow", () => {
+    const w = start();
+    const rows = settle(w, [
+      { id: "bond" },
+      { id: "school", ward: "Heights" },
+      { id: "water_delivery", ward: "Centre" },
+    ]);
+    expect(rows.filter((r) => r.ledger.capital > 0)).toHaveLength(1);
+    expect(rows.filter((r) => r.ledger.loan > 0)).toHaveLength(1);
+    expect(rows[1]?.ledger.upkeep).toBeGreaterThan(required(rows[0]).ledger.upkeep);
+    expect(rows.flatMap((r) => r.fired)).toEqual([]);
+    for (const r of rows) {
+      const l = r.ledger;
+      const refund = r.year === 5 ? required(rows[0]).escrow : 0;
+      expect(r.cash).toBe(
+        l.open +
+          l.loan +
+          l.recurring +
+          l.awards -
+          l.debtPaid -
+          l.capital -
+          r.escrow -
+          l.operating -
+          l.programs -
+          l.imports +
+          refund,
+      );
+    }
+    const next = settle(w, []);
+    expect(required(next[0]).ledger.due).toBeGreaterThan(0);
+    expect(required(next[1]).ledger.due).toBe(0);
+  });
+  it("matches bilateral fees once, stops on expiry and leaves an unmatched bid unspent", () => {
+    const left = { id: "care_pact", service: "clinic", partner: "seat:1" } as const;
+    const right = { ...left, partner: "seat:0" };
+    const w = start();
+    const rejected = settle(w, [left]);
+    expect(rejected[0]?.ledger.capital).toBe(0);
+    expect(w.cities[0]?.pacts).toHaveLength(0);
+    const rows = settle(w, [left], [right]);
+    expect(required(rows[0]).ledger.capital).toBeGreaterThan(0);
+    expect(rows.slice(1).every((r) => r.ledger.capital === 0)).toBeTrue();
+    expect(w.cities.every((c) => c.pacts.length === 1)).toBeTrue();
+    settle(w, []);
+    expect(w.cities.every((c) => !c.pacts.length)).toBeTrue();
+  });
+  it("does not create a vacant lot when converting and retiring a legacy office", () => {
+    const w = start();
+    const c = required(w.cities[0]);
+    const original = c.wards.map((v) => v.sites);
+    const office = required(c.assets.find((a) => a.kind === "office"));
+    c.topics.push("Planning");
+    settle(w, [{ id: "convert", asset: office.id }]);
+    const flats = required(c.assets.find((a) => a.kind === "flats" && !a.id.startsWith("legacy-")));
+    settle(w, [{ id: "retire", asset: flats.id }]);
+    expect(c.wards.map((v) => v.sites)).toEqual(original);
+  });
+  it("charges for the post-century instalment without debiting it early", () => {
+    const w = start();
+    w.year = 95;
+    const rows = settle(w, [{ id: "bond" }]);
+    const paid = rows.reduce((n, r) => n + r.ledger.debtPaid, 0);
+    const assessed = rows.reduce((n, r) => n + r.ledger.obligations - r.ledger.upkeep, 0);
+    expect(assessed).toBeGreaterThan(paid);
+    expect(assessed - paid).toBe(required(w.cities[0]).debt[101] ?? 0);
+    expect(rows[0]?.ledger.due).toBe(0);
+    expect(paid / CREDIT).toBeGreaterThan(0);
+  });
+});
