@@ -5,20 +5,23 @@ years. The referee resolves 100 years of competition for households, workers,
 water, power, customers and trade. All years count equally.
 
 - [Rules and agent inputs](RULES.md)
+- [Crime and civic response](CIVIC.md) and [private proposals](INTERESTS.md)
 - [Balance findings and reproduction](BALANCE.md)
-- [Paired results for 1.0.0 and 1.1.0](COMPARISON.md)
-- [Generated results by lobby size](RESULTS.md)
+- [Paired results for 1.1.0 and 1.2.0](COMPARISON.md)
+- [Original scripts](RESULTS.md) and [council policies by lobby size](COUNCIL.md)
 
 Import `plugin` from `@benchboss/game-city-limits` or select `city-limits`
-in `@benchboss/games`. The manifest uses revision `1.1.0`, four default
+in `@benchboss/games`. The manifest uses revision `1.2.0`, four default
 seats and empty rules. Run the game tests from the repository root with
-`bun test games/city-limits/tests`.
+`bun test ./games/city-limits/tests`.
 
 ## Referee
 
 The host provides the clock, retry allowances, replay and decision identity.
-[game.ts](src/game.ts) accepts one whole plan against the unchanged opening
-world. [plans.ts](src/plans.ts) prices the same catalogue for observations,
+[game.ts](src/game.ts) accepts one sealed council submission and then
+one plan per seat. [council.ts](src/council.ts) authenticates senders and
+delivers letters before plans. The opening world stays fixed across both
+decisions. [plans.ts](src/plans.ts) prices the same catalogue for observations,
 validation and scripted play. [plugin.ts](src/plugin.ts) projects stable
 aggregate spectator blocks. Pending orders, future draws and individual
 residents never appear in the public projection.
@@ -33,4 +36,7 @@ against the simulation runner using the opposite plan submission order.
 
 The scripts under `sim/` call the game quote and the same annual transition
 directly. They bypass network, clock and frame recording to measure policy
-outcomes. They are outside the host registry.
+outcomes. They are outside the host registry. The default scripts stay
+silent and decline proposals. The optional `council` experiment in
+[mayors.ts](sim/mayors.ts) uses direct mail, dated contracts and diary
+entries to decide among available orders.

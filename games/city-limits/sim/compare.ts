@@ -24,6 +24,16 @@ function sample(g: Game, base: Game) {
   const scores = g.map((r) => r.score);
   const gap = Math.max(...scores) - Math.min(...scores);
   return g.map((r) => {
+    if (
+      !Number.isSafeInteger(r.shortfallYears) ||
+      r.shortfallYears < 0 ||
+      r.shortfallYears > 100 ||
+      !Number.isSafeInteger(jobs(r)) ||
+      jobs(r) < 0 ||
+      !Number.isFinite(credits(r)) ||
+      credits(r) < 0
+    )
+      throw Error("Invalid economic data");
     const ties = scores.filter((s) => s === r.score).length - 1;
     const beaten = scores.filter((s) => s < r.score).length;
     const delta = r.score - required(base[r.city]).score;
@@ -58,7 +68,12 @@ function both(rows: Pair[], f: Metric, digits = 2, mode: "mean" | "total" = "mea
   return `${value("before")} → ${value("after")}`;
 }
 const wins = (rows: Pair[]) => both(rows, (r) => Number(r.rank === 1), 0, "total");
-const final = (r: City) => required(required(r.snapshots.at(-1))[1]);
+const closing = (r: City) => required(r.snapshots.at(-1));
+const final = (r: City) => required(closing(r)[1]);
+const jobs = (r: City) => required(closing(r)[2]);
+const credits = (r: City) => required(closing(r)[5]);
+const below = (rows: Pair[]) => both(rows, (r) => Number(final(r) < 500), 0, "total");
+const above = (rows: Pair[]) => both(rows, (r) => Number(final(r) > 2500), 0, "total");
 const moves = (r: City) => r.directMoves;
 const commuter = (r: City) => r.commuterYears;
 const short = (r: City) => r.shortfallYears;
@@ -74,7 +89,13 @@ function header(...cells: string[]) {
   return [row(...cells), row(...cells.map(() => "---"))];
 }
 
-export function compare(first: Game[], second: Game[], rounds = 4) {
+export function compare(
+  first: Game[],
+  second: Game[],
+  rounds = 4,
+  revisions: readonly [string, string] = ["1.1.0", "1.2.0"],
+) {
+  if (!revisions.every((v) => /^\d+\.\d+\.\d+$/.test(v))) throw Error("Invalid revision labels");
   const all = paired(first, second, rounds);
   const base = all.filter((p) => p.before.variant === "baseline");
   const starts = base.length / strategies.length;
@@ -86,7 +107,7 @@ export function compare(first: Game[], second: Game[], rounds = 4) {
   const text = [
     "# City Limits balance comparison",
     "",
-    `1.0.0 → 1.1.0 across ${first.length} paired matches and ${all.length} paired city histories. Each pair has the same scenario, seed and seat order. Counts include reversed seats and are correlated.`,
+    `${revisions.join(" → ")} across ${first.length} paired matches and ${all.length} paired city histories. Each pair has the same scenario, seed and seat order. Counts include reversed seats and are correlated.`,
     "",
     "## Baseline strategies",
     "",
@@ -114,6 +135,33 @@ export function compare(first: Game[], second: Game[], rounds = 4) {
         both(rows, score),
         both(rows, final, 0),
         both(rows, short),
+      ),
+    );
+  }
+  text.push(
+    "",
+    "## Baseline population and finances",
+    "",
+    "Population thresholds count cities at year 100. Jobs and treasury balances are per-city means at that point. Total shortfall years sum the years of insufficient operating funds across all starts in the row.",
+    "",
+    ...header(
+      "Script",
+      "Below 500",
+      "Above 2,500",
+      "Mean jobs",
+      "Mean credits",
+      "Total shortfall years",
+    ),
+  );
+  for (const { name, rows } of [...sampleByStrategy, { name: "All", rows: base }]) {
+    text.push(
+      row(
+        name,
+        below(rows),
+        above(rows),
+        both(rows, jobs, 0),
+        both(rows, credits),
+        both(rows, short, 0, "total"),
       ),
     );
   }
@@ -228,6 +276,43 @@ export function compare(first: Game[], second: Game[], rounds = 4) {
   }
   text.push(
     "",
+    "## Eight-player operating reserves",
+    "",
+    "The same Balanced seats play each field twice per revision. Cautious holds a larger cash buffer and limits the upkeep of new projects. Both rows keep all seven rival strategies unchanged.",
+    "",
+    ...header(
+      "Policy",
+      "Starts",
+      "Wins",
+      "Mean residents",
+      "Below 500",
+      "Above 2,500",
+      "Mean credits",
+      "Mean shortfall years",
+    ),
+  );
+  for (const [variant, label] of [
+    ["baseline", "Balanced"],
+    ["cautious", "Cautious"],
+  ] as const) {
+    const rows = all.filter(
+      ({ before: r }) => r.n === 8 && r.strategy === "balanced" && r.variant === variant,
+    );
+    text.push(
+      row(
+        label,
+        rows.length,
+        wins(rows),
+        both(rows, final, 0),
+        below(rows),
+        above(rows),
+        both(rows, credits),
+        both(rows, short),
+      ),
+    );
+  }
+  text.push(
+    "",
     "## All-caretaker controls",
     "",
     ...header(
@@ -264,8 +349,13 @@ function read(directory: string): Game[] {
     );
 }
 if (import.meta.main) {
-  const [before, after] = Bun.argv.slice(2);
-  if (!before || !after)
-    throw Error("Usage: bun games/city-limits/sim/compare.ts <before> <after>");
-  process.stdout.write(compare(read(before), read(after)));
+  const [before, after, ...labels] = Bun.argv.slice(2);
+  if (!before || !after || (labels.length !== 0 && labels.length !== 2))
+    throw Error(
+      "Usage: bun games/city-limits/sim/compare.ts <before> <after> [old-revision new-revision]",
+    );
+  const revisions = labels.length
+    ? ([required(labels[0]), required(labels[1])] as const)
+    : undefined;
+  process.stdout.write(compare(read(before), read(after), 4, revisions));
 }

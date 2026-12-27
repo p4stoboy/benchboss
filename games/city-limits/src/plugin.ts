@@ -1,5 +1,6 @@
 import type { SpectatorView } from "@benchboss/protocol";
 import type { GamePlugin } from "@benchboss/referee";
+import { silence } from "./council";
 import { type CityState, average, makeCityLimits, manifest, phase, ready } from "./game";
 import { CREDIT, WARDS, required } from "./model";
 import { outcomes } from "./population";
@@ -7,6 +8,7 @@ import { outcomes } from "./population";
 const display = (x: number) => Number(x.toFixed(2));
 export function publicView(s: CityState): SpectatorView {
   const { cities, year, pool } = s.world;
+  const { council } = s;
   const top = Math.max(...cities.map((c) => c.score));
   const leaders = cities.filter((c) => c.score === top);
   const end = phase(s) === "terminal";
@@ -46,6 +48,34 @@ export function publicView(s: CityState): SpectatorView {
         title: "Annual outcomes (%)",
         columns: ["Seat", ...outcomes],
         rows: cities.map((c) => [c.seat, ...c.ratings.map((x) => x / 100)]),
+      },
+      {
+        kind: "table",
+        title: "Annual civic services",
+        columns: [
+          "Year",
+          "Seat",
+          "Patrol coverage",
+          "Fire coverage",
+          "Crimes",
+          "Solved",
+          "Open",
+          "Fires",
+          "Contained",
+          "Lost demand (cents)",
+        ],
+        rows: s.receipts.map(({ year, city, ledger: { civic } }) => [
+          year,
+          required(cities[city]).seat,
+          civic.patrolCovered,
+          civic.fireCovered,
+          civic.crimes,
+          civic.solved,
+          civic.unsolved,
+          civic.fires,
+          civic.contained,
+          civic.losses,
+        ]),
       },
       {
         kind: "table",
@@ -118,11 +148,18 @@ export function publicView(s: CityState): SpectatorView {
       },
       {
         kind: "table",
+        title: "Council statements",
+        columns: ["Year", "Seat", "Statement"],
+        rows: council?.statements.map(({ from, text }) => [council.year, from, text || "—"]) ?? [],
+      },
+      {
+        kind: "table",
         title: "Last settled plan",
-        columns: ["Seat", "Orders", "Public message"],
+        columns: ["Seat", "Orders", "Contract", "Public message"],
         rows: cities.map((c) => [
           c.seat,
           c.orders.map((o) => Object.values(o).join(" ")).join(", ") || "—",
+          c.contract ? `${c.contract.name} (${c.contract.start}–${c.contract.end})` : "—",
           c.message || "—",
         ]),
       },
@@ -149,10 +186,13 @@ export const plugin = {
   manifest,
   makeGame: makeCityLimits,
   publicView,
-  phaseToTools: { plan: ["match.plan"], terminal: [] },
+  phaseToTools: { council: ["match.council"], plan: ["match.plan"], terminal: [] },
   currentPhase: phase,
   isReady: ready,
-  safeDefault: () => ({ tool: "match.plan", input: { kind: "caretaker" } }),
+  safeDefault: (s) =>
+    s.phase === "council"
+      ? { tool: "match.council", input: silence() }
+      : { tool: "match.plan", input: { kind: "caretaker" } },
   defaultSeats: manifest.defaultSeats,
   defaultRules: manifest.defaultRules,
 } satisfies GamePlugin<CityState>;

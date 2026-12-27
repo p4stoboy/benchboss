@@ -1,6 +1,7 @@
 import { isPlainDataRecord, validateSchema } from "@benchboss/protocol";
 import { CATALOG, LIMITS, TOPICS, type Target } from "./catalog";
 import { bill, asset as createAsset } from "./infrastructure";
+import { offerFor } from "./interests";
 import {
   type Asset,
   CREDIT,
@@ -31,10 +32,10 @@ const fields = {
   pay: { pct: { enum: [90, 100, 110] } },
 } as const satisfies Record<Target, Record<string, unknown>>;
 
-function strict(properties: Record<string, unknown>) {
+function strict(properties: Record<string, unknown>, optional: Record<string, unknown> = {}) {
   return {
     type: "object",
-    properties,
+    properties: { ...properties, ...optional },
     required: Object.keys(properties),
     additionalProperties: false,
   };
@@ -51,16 +52,22 @@ const shares = strict(
 export const PLAN_SCHEMA = {
   anyOf: [
     strict({ kind: { const: "caretaker" } }),
-    strict({
-      kind: { const: "plan" },
-      budgets: { anyOf: [{ const: "auto" }, shares] },
-      orders: {
-        type: "array",
-        maxItems: Object.values(LIMITS).reduce((a, b) => a + b),
-        items: { anyOf: orderSchemas },
+    strict(
+      {
+        kind: { const: "plan" },
+        budgets: { anyOf: [{ const: "auto" }, shares] },
+        orders: {
+          type: "array",
+          maxItems: Object.values(LIMITS).reduce((a, b) => a + b),
+          items: { anyOf: orderSchemas },
+        },
+        message: { type: "string", maxLength: 160 },
       },
-      message: { type: "string", maxLength: 160 },
-    }),
+      {
+        diary: { type: "string", minLength: 1, maxLength: 1000 },
+        acceptOffer: { type: "string", minLength: 1, maxLength: 128 },
+      },
+    ),
   ],
 };
 
@@ -282,6 +289,12 @@ export function quote(
   if (opening > 100) return reject("match over");
   if (
     input.kind === "plan" &&
+    input.acceptOffer !== undefined &&
+    input.acceptOffer !== offerFor(world, city)?.id
+  )
+    return reject("private offer unavailable");
+  if (
+    input.kind === "plan" &&
     input.budgets !== "auto" &&
     Object.values(input.budgets).reduce((a, b) => a + b, 0) > 10000
   )
@@ -294,6 +307,7 @@ function openingCosts(city: City, opening: number, pay: number) {
   // Quote the same endpoints that will be present after commissioning.
   let upkeep = city.assets.reduce((sum, item) => {
     if (
+      item.condition === 0 ||
       item.privateUntil >= opening ||
       (item.kind === "rail_pact" && !live.some((p) => p.id === item.id))
     )
@@ -359,8 +373,15 @@ function assess(
   }
   const error = permits(city, orders, opening) ?? markets(world, city, orders, opening);
   if (error) return reject(error);
-  const { upkeep, imports } =
+  const { upkeep: running, imports } =
     cached && pay === city.pay ? cached : openingCosts(city, opening, pay);
+  let upkeep = running;
+  // Emergency work reopens a closed site before the first operating pass.
+  for (const o of orders) {
+    if (o.id !== "emergency_repair") continue;
+    const site = city.assets.find((a) => a.id === o.asset);
+    if (site?.condition === 0) upkeep += bill(site, pay);
+  }
   const protectedCash = debt + imports + upkeep;
   const spendable = Math.max(0, city.cash + loan - protectedCash);
   const total = capital + pacts + annual + escrow;

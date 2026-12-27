@@ -251,6 +251,9 @@ States and semantics:
   source, so standalone installs resolve them without workspace hoisting.
 - `games/city-limits/src/{game,plugin,plans,catalog}.ts`: v1 simultaneous plans,
   deterministic quotation, aggregate observations and public score tables.
+  `src/council.ts` delivers sealed council statements and letters before planning.
+  `src/interests.ts` quotes and settles private contracts. `src/civic.ts` resolves
+  annual incidents after household accounts and before scoring.
   `src/checkpoint.ts` stores persistent household and person fields between
   turns. The referee restores a private copy before applying any plan.
   `src/{resolve,finance,infrastructure,transport,work,services,population,migration}.ts`
@@ -289,14 +292,32 @@ States and semantics:
 
 States and semantics:
 
-- City Limits accepts 2–8 seats (default 4) and empty rules. In `plan` each
-  mayor commits one validated `match.plan` or caretaker. Orders are sealed
-  until everyone commits. Caretaker preserves standing settings without new
-  orders. Timeouts and exhausted retries use caretaker. Every resolution
+- City Limits accepts 2–8 seats (default 4) and empty rules. Every five years
+  the `council` phase collects one sealed `match.council` per mayor. A statement
+  (0–320 code points) goes public and letters (one per other seat, 1–320 each)
+  go to their recipients together before `plan`. Silence is the default.
+  One sealed `match.plan` per mayor carries orders, budgets, a public message
+  (0–160), optional private diary entry (1–1000) and optional current offer ID.
+  All orders settle together. Dated diary entries persist for their author.
+  Only participants see direct mail live. Full logs are disclosed after terminal.
+  Timeouts and exhausted retries use silence or caretaker. Caretaker preserves
+  standing settings without new orders, contracts or diary entries. Each plan
   settles five years and clears commitments. After 20 plans `terminal` ranks
-  exact weighted totals over 100 years, sharing equal places. Only settled
-  aggregates and orders are projected. Resident records and future randomness
-  stay outside live views.
+  exact weighted totals over 100 years, sharing equal places. Resident records
+  and future randomness stay outside live views.
+- Each mayor sees zero or one dated private proposal, fixed for both phases.
+  Acceptance binds the city for the five operating years, then expires.
+  Omission declines. Unknown, foreign or expired IDs invalidate the plan.
+  Contract revenues and costs settle once annually in cents. Ward patrol and
+  fire coverage, incidents, response and lost demand settle yearly. Unsolved
+  crimes carry forward. Funded community outreach targets a single ward.
+- Auto budgets fund open starter crews first, then expansions, pro rata
+  within each group. Explicit shares stay binding. Starter crews hire first.
+  Closed assets reserve nothing until reopened. Unpaid maintenance accrues
+  fractional condition loss (numerator modulo annual maintenance cents),
+  reset on repair. Paid essentials generate local retail demand next year.
+  Each serviced resident above 2,500 earns 50 cents of recurrent grant at
+  close. Ledger counters and wear remainders start at zero.
 - City Limits scores a timely, reliable primary journey once per resident.
   Growth scales serviced residents by essential service coverage and recurring
   cost coverage. Rents react to accessible serviced vacancies. Recent moves
@@ -304,7 +325,7 @@ States and semantics:
   Rail links open a shared labour market after local hiring. Each actual
   commuter pays one rail fare to their home city (`ledger.railFares`, annual
   cents, starting at zero). Freight awards depend on shipped units.
-- Catalog revisions are `1.1.0` for City Limits, `1.0.0` for RPS, Spy and Chess and `3.3.0` for Battle
+- Catalog revisions are `1.2.0` for City Limits, `1.0.0` for RPS, Spy and Chess and `3.3.0` for Battle
   Royale. RPS supports 2–10 seats; Spy supports 5/7/9; Chess supports 2; Battle
   Royale supports 2–30 (default 4). Each game has one implementation; unavailable
   revisions fail, so records made under an earlier revision render from their

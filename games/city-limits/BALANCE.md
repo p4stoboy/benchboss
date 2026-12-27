@@ -1,93 +1,92 @@
 # City Limits balance study
 
-**The old housing advantage disappeared. Wins became slightly more
-concentrated.** In 608 baseline matches, the top two scripts won 317
-games under 1.0.0 and 341 under 1.1.0 (52.1% → 56.1%). Public services
-and austerity now lead, with 25 wins each in the 64 eight-player games.
-Doing nothing still beats several active strategies.
+**Cities rarely ran out of operating money under 1.2.0. Green and Balanced
+won 63 of 64 eight-player matches when mayors used the new options.**
+Growth finished with more residents and lost every baseline start.
 
-[Paired comparison](COMPARISON.md) · [Current results](RESULTS.md) · [Referee rules](RULES.md)
+[Same-script comparison](COMPARISON.md) · [Original policies](RESULTS.md) ·
+[Council policies and incidents](COUNCIL.md) · [Rules](RULES.md)
 
-Both studies used identical scenarios, seeds, seat orders, scripts,
-automatic budgets and 14 score weights. Each study includes 1,080
-century matches and 5,168 city histories. The two revised rating
-definitions change the scale of total scores. Compare placements, resident
-counts and service outcomes when assessing balance. Each script reacts
-to the opening city, so prices and outcomes can change later orders.
+## Three runs of the same century
 
-## What changed in the same 64 eight-player starts
+Each run covers the same 1,080 fixtures with 5,168 city histories. The
+following totals cover the 608 baseline matches only (2,560 starts). Each
+city has 100 annual budgets. The 14 weights are identical across runs.
+Safety now reflects actual incidents as well as coverage.
 
-| Policy tested | Wins in 1.0.0 | Wins in 1.1.0 |
-| --- | ---: | ---: |
-| Transit as written | 25 | 1 |
-| Transit without new transport orders | 62 | 6 |
-| Transit without market flats | 0 | 5 |
-| Balanced as written | 24 | 1 |
-| Balanced with a larger reserve and tighter upkeep limits | 50 | 39 |
+| Measure | 1.1.0 | 1.2.0 original policies | 1.2.0 council policies |
+| --- | ---: | ---: | ---: |
+| City-years short of operating funds | 18,362 | 1,207 | 2,467 |
+| Cities below 500 residents in year 100 | 168 | 6 | 9 |
+| Cities above the starting 2,500 in year 100 | 1,401 | 2,025 | 2,006 |
+| Mean closing jobs | 887 | 1,162 | 1,160 |
+| Mean closing treasury in credits | 254.85 | 436.01 | 425.67 |
+| Wins by the top two scripts | 341 | 386 | 380 |
+| Seeds where reversing seats changed the winner, out of 304 | 106 | 58 | 67 |
 
-- **Housing.** Inaccessible or unserviced vacancies cannot depress market
-  rents. Dropping flats from Transit previously cost 2.98 points. It now
-  adds 0.52 on average. Mean housing affordability across all baseline
-  cities fell from 77.19% to 61.81%. This is a substantial side effect.
-- **Mobility.** The primary journey must succeed on time and with reliable
-  capacity. Leisure cannot fill in for unemployment or a missed school
-  place. Mean mobility moved from 99.29% to 63.29% under that stricter
-  definition. Removing transport still improved Transit in 56 of 64 starts,
-  by 1.06 points on average. The finance rating rose 7.79 percentage
-  points and mobility itself rose 0.53. The tested build sequence still
-  spends more than its journeys justify.
-- **Budgets.** The cautious Balanced variant lifted mean final population
-  from 1,327 to 3,265 in the revised eight-player matches. It eliminated
-  26.05 mean shortfall years and all 22 finishes below 500 residents.
-  Running both promising original variants together gave cautious Balanced
-  34 wins and Transit without new transport two. Six other scripts remained
-  in the field. Keeping a reserve and limiting upkeep changed together.
+| Script | 1.1.0 wins | Original policies | Council policies | Council wins at 8 seats |
+| --- | ---: | ---: | ---: | ---: |
+| Green | 83 | 233 | 211 | 42 |
+| Balanced | 24 | 153 | 169 | 21 |
+| Services | 180 | 125 | 125 | 0 |
+| Austerity | 161 | 39 | 39 | 1 |
+| Industry | 47 | 29 | 29 | 0 |
+| Transit | 69 | 20 | 25 | 0 |
+| Caretaker | 39 | 8 | 10 | 0 |
+| Growth | 5 | 1 | 0 | 0 |
 
-## Growth and regional outcomes across all lobby sizes
+### What changed in the city accounts
 
-- Growth now rewards occupied, serviced homes and discounts shortfalls in
-  core services and recurring funding. The mean growth rating moved from
-  4.32% to 28.81%. Industry finished above the opening population in all
-  320 starts, averaged 3,729 residents, and won 47 times, up from 18.
-  It still won no games with six or more players. The Growth script
-  finished above 2,500 residents in 101 starts, up from 16. It won just
-  five matches, all duels. Its mean final population was 2,045.
-- Cheaper agreements, a shared labour market after home-ward hiring and
-  shorter rail trips raised outbound commuter-years from 29,786 to
-  109,097 across both directions. The 76 cities with any outbound
-  commuters represent only 3% of baseline city histories. Balanced
-  supplied 96,378 of those worker-years. This is a concentrated result.
-  Power buy orders and care proposals fell. Order counts include unmatched
-  offers. These runs cannot establish a general return on regional trade.
-- Gross direct moves fell from 180.72 to 128.42 people per city per year.
-  Among eight identical caretakers, mean moves per city per century fell
-  from 30,008 to 15,648. Direct moves remain uncapped. The mean score
-  gap from first to last in those matches widened from 0.74 to 1.07.
-  Reversing the seats changed the winning script in 106 of 304 baseline
-  pairs, down from 118. Reversals also change some pact partners.
+- **Operating costs.** Automatic funding and hiring protect shared starter
+  crews before expansions. Some infrastructure uses fewer workers and lower
+  upkeep. Partial wear accumulates and closed facilities release their
+  operating reserves. With the original policies, Balanced fell from 25.40
+  shortfall years per city to zero. In the council run it averaged 0.10.
+  None of its 320 starts ended below 500 people in either new run. In 1.1.0
+  that happened 115 times.
+- **Demand.** A share of paid necessities returns to local shops. Housed,
+  connected residents above the founding population attract additional
+  recurring funds. With council policies, Growth averaged 2,772 residents
+  and 1,037 jobs in year 100, up from 2,045 and 679. It exceeded the starting
+  population in 250 of 320 starts. It closed the century with 131,376 open
+  property cases across those starts, about 60% of the regional backlog.
+  Its education and culture ratings averaged 78.4% and 54.8%. Green averaged
+  93.3% and 72.2% on those outcomes.
+- **Fiscal pressure.** Services accounted for 2,434 of 2,467 shortfall
+  years with council policies. Five other active strategies never had a
+  shortfall. Even the original-policy control finished with much larger
+  cash reserves. The results suggest a risk of making money too abundant.
+- **Competition.** In eight-player fields the more cautious version of
+  Balanced went from 39 wins versus 1 for standard Balanced under 1.1.0 to
+  19 versus 21 with council policies. In the latter run removing Transit’s
+  new transport orders reduced its mean score by 0.22 points. Removing
+  flats still raised it by 0.67 points. Neither variant won at eight seats.
+  Among eight identical caretakers the mean winner-to-last score gap grew
+  from 1.07 to 3.69. Seed and seat effects still matter.
 
-## Why the migration rule changed twice
+### What mayors actually did
 
-An intermediate full run charged a recent relocation cost but still counted
-a missed wage and rent stress as independent reasons to leave. Gross moves
-rose to 200.19 per city per year. In a diagnostic sample, many movers
-belonged to households where someone still had work. The final rule uses
-the unemployed fraction of available workers and counts only the larger
-of the income and rent pressures. Homelessness remains a separate concern.
-The final pass also reserved three quarters of growth credit for expansion.
+The original scripts remain silent, decline proposals and use no outreach.
+In both 1.2.0 runs, the referee settles [crime and fire](CIVIC.md) each
+year. In the additional [council policy run](sim/mayors.ts), active mayors
+publish local figures and log case counts, treasury and sponsor in their
+diaries. Services, Balanced and Transit write to their adjacent seat.
+Recipients can add matching offers to their plans. Services, Green and
+Balanced compare current open cases with their last diary entry and try
+outreach in the worst ward when the backlog rises. Each active policy can
+accept [private proposals](INTERESTS.md) based on sponsor, city and strategy.
 
-For a check on repeat moves, track each resident ID at direct transfer in
-eight-seat baseline fixtures 0, 10, 20, 30, 40 and 50 in schedule order
-after filtering to eight seats. The share of person-moves where that person
-had moved directly in the preceding year was 20.2% originally, 6.9% in
-the intermediate run and 1.2% with the final rule. This small diagnostic
-is separate from the full study. Re-entry from the outside pool creates
-fresh residents.
+Across baseline matches the referee delivered 17,760 letters, recorded
+44,800 diary entries and settled 9,125 of 38,366 private proposals. Outreach
+ran for 38,890 city-years. Police closed 7,054,969 of 7,274,292 property
+reports. Fire crews contained 886,672 of 979,477 fires. The case counts
+reconcile in each history. The 48 all-caretaker fixtures have identical
+economic and population outcomes in both 1.2.0 runs.
 
-The next useful test would hold new construction fixed while varying
-operating reserves and test transit corridors against observed unmet trips.
-The two leading scripts and the budget sensitivity make a stronger case
-for those tests than for further changes to overall score weights.
+The first comparison changes all referee rules together. The second adds
+several optional decisions together. Neither isolates one mechanism. These
+are scripted choices with invented game rates. They do not estimate how
+human or model mayors would negotiate, or how real cities behave.
 
 ## Experiment design
 
@@ -97,9 +96,9 @@ borrows and promotes relocation. Industry pursues exports and production.
 Green prioritises clean power, retrofits and parks. Services funds welfare
 and facilities. Transit combines transport and housing. Balanced mixes works
 and partnerships. They all use automatic department shares and only propose
-orders that pass the opening quote. Baseline plans exercised 44 distinct
-order IDs out of 59. These scripts sample the strategy space. No model
-agents, live API calls or external shocks were used.
+orders that pass the opening quote. The original scripts exercised 44 distinct
+order IDs and the council run exercised 45 of the 60 available in 1.2.0.
+No model agents or live API calls were used.
 
 - Baseline uses four complete two-player round robins and four circular
   schedules for each of three through eight players. Reverse every field
@@ -122,35 +121,39 @@ agents, live API calls or external shocks were used.
   can still leave unspent funds at closing. Each snapshot stores year,
   population, jobs, outside headcount, score so far and treasury credits.
 
-## Reproduce both studies
+## Reproduce all three runs
 
-Run from the repository root with Bun and the history for `46428f6`.
-Extract only the baseline game into a new directory under `dist/`. Both
-versions use the installed workspace dependencies. Adjust parallelism to
-suit available resources. A shard writes one JSON array per match.
+Use Bun at the repository root with workspace dependencies installed.
+Extract only the historical runner and source so archived tests stay out
+of discovery. Adjust the eight parallel workers to suit the machine.
 
 ```sh
 set -eu
 mkdir -p dist
 study=$(mktemp -d dist/city-limits-study.XXXXXXXX)
-mkdir "$study/original" "$study/before" "$study/after"
-git archive 46428f6 games/city-limits | tar -x -C "$study/original"
+mkdir "$study/original" "$study/before" "$study/after" "$study/council"
+git archive d60474a games/city-limits/src games/city-limits/sim games/city-limits/RESULTS.md | tar -x -C "$study/original"
 run_study() {
   for variant in baseline controls faceoff
   do
     seq 0 7 | xargs -P 8 -n 1 sh -c '
-      bun "$1/sim/run.ts" 4 "$4" 8 "$3" > "$2/$3-$4.jsonl"
-    ' runner "$1" "$2" "$variant"
+      bun "$1/sim/run.ts" 4 "$5" 8 "$3" "$4" > "$2/$3-$5.jsonl"
+    ' runner "$1" "$2" "$variant" "$3"
   done
 }
-run_study "$study/original/games/city-limits" "$study/before"
-run_study games/city-limits "$study/after"
-bun games/city-limits/sim/report.ts 4 "$study"/before/*.jsonl > "$study/before.md"
+run_study "$study/original/games/city-limits" "$study/before" original
+run_study games/city-limits "$study/after" original
+run_study games/city-limits "$study/council" council
+for mode in before after council
+do
+  bun games/city-limits/sim/report.ts 4 "$study/$mode"/*.jsonl > "$study/$mode.md"
+done
 diff -u "$study/original/games/city-limits/RESULTS.md" "$study/before.md"
-bun games/city-limits/sim/report.ts 4 "$study"/after/*.jsonl > "$study/after.md"
 diff -u games/city-limits/RESULTS.md "$study/after.md"
+diff -u games/city-limits/COUNCIL.md "$study/council.md"
 bun games/city-limits/sim/compare.ts "$study/before" "$study/after" > "$study/paired.md"
 diff -u games/city-limits/COMPARISON.md "$study/paired.md"
+bun games/city-limits/sim/compare.ts "$study/before" "$study/council" > "$study/with-council.md"
 ```
 
 [The comparison](sim/compare.ts) validates population totals, scores,

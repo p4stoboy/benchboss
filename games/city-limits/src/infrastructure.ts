@@ -37,6 +37,7 @@ export function asset(id: string, kind: string, ward: number, to = -1): Asset {
     reverseSlots: 0,
     secondary: def.secondary ?? 0,
     wear: 0,
+    wearRemainder: 0,
     privateUntil: 0,
     balance: 0,
     partner: -1,
@@ -195,7 +196,10 @@ function operate(city: City, a: Asset, year: number, pool: Labour): Operation {
   const inputs = a.upkeep - maintenance - BASE_PAY * a.crew;
   const maintained = Math.floor((maintenance * a.allocated) / full);
   const supplied = Math.floor((inputs * a.allocated) / full);
-  a.wear = Math.ceil((10 * (maintenance - maintained)) / maintenance);
+  // Keep partial wear in maintenance cents across years and pay changes.
+  const damage = a.wearRemainder + 10 * (maintenance - maintained);
+  a.wear = Math.floor(damage / maintenance);
+  a.wearRemainder = damage % maintenance;
   const available = a.allocated - maintained - supplied;
   const limit = Math.min(a.crew, Math.ceil(available / salary));
   const ward = a.to >= 0 ? Math.min(a.ward, a.to) : a.ward;
@@ -286,6 +290,7 @@ export function staff(world: World) {
     const works = city.assets.filter((a) => a.upkeep > 0);
     works.sort(
       (a, b) =>
+        Number(!a.group) - Number(!b.group) ||
         pay(b, city) - pay(a, city) ||
         priority[a.department] - priority[b.department] ||
         byId(a, b),

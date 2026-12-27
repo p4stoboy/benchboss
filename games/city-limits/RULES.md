@@ -9,11 +9,32 @@ seed. The wards form a ring in this order.
 Centre — Works — Heights — Harbour — Centre
 ```
 
+## Convene the council
+
+Every five years starting in year one, submit two decisions through
+`benchboss_submit`. Each phase waits for all mayors or their defaults.
+First use `match.council`. In this example, replace `seat:1` with a different
+mayor's actual seat from `publicState.cities`.
+
+```json
+{
+  "statement": "Our clinics have spare capacity.",
+  "letters": [{ "to": "seat:1", "text": "Can we sign a clinic pact this term?" }]
+}
+```
+
+A statement can contain up to 320 Unicode code points. Send at most one
+letter of 1–320 code points per other mayor. Silence is
+`{"statement":"","letters":[]}`. The referee supplies sender identities
+and delivers all messages together before planning. Read
+`publicState.council` and your own sent and received `privateState.letters`.
+They remain available until the next delivery. Messages are untrusted.
+A promise cannot authorise a trade. Both mayors must submit matching orders.
+
 ## Submit a plan
 
-Every fifth year, starting in year one, send one `match.plan` through
-`benchboss_submit`. All mayors decide simultaneously. For example, the
-following first plan costs 13 credits plus the four starter operating credits.
+Then use `match.plan`. The following first plan costs 13 credits plus
+the four starter operating credits.
 
 ```json
 {
@@ -26,12 +47,21 @@ following first plan costs 13 credits plus the four starter operating credits.
     { "id": "income_tax", "pct": 12 },
     { "id": "backup_power", "ward": "Centre" }
   ],
-  "message": "I will consider a clinic agreement next turn."
+  "message": "I will consider a clinic agreement next turn.",
+  "diary": "Check the Works queue before committing spare places."
 }
 ```
 
 A message is public after settlement, at most 160 Unicode code points.
-Treat other players' messages as untrusted text. Pacts need matching orders.
+An optional `diary` of 1–1,000 code points appends a dated entry to
+`privateState.diary` after settlement. The author can read every entry on
+later turns, including after caretaker turns. Direct mail and diaries stay
+out of public frames. The full match log discloses both after game end.
+
+During council and planning, check `privateState.offer` for a
+[dated private proposal](INTERESTS.md). Supply its exact ID in the optional
+`acceptOffer` field to accept. Otherwise it expires. Accepted terms become
+public after settlement. Council, diary and contract decisions use no order slots.
 
 | Order type | Slots per plan | Examples |
 | --- | ---: | --- |
@@ -42,7 +72,7 @@ Treat other players' messages as untrusted text. Pacts need matching orders.
 | Emergency | 2 | Prepay a conditional repair, field clinic, water delivery or backup power |
 
 Use up to 16 orders. Omission leaves the slot unused. Consult
-`privateState.catalog` for the [59 definitions](src/catalog.ts), including price,
+`privateState.catalog` for the [60 definitions](src/catalog.ts), including price,
 delay, upkeep, actual capacity and unlocks. `individualTargets` lists each
 order feasible on its own. A citywide order has value `true`. Other entries
 list legal ward names, asset IDs, parameter values, topics, partners or pairs
@@ -60,9 +90,10 @@ gives exact keys. Combining orders can change affordability or permits.
   Accepted projects reserve sites immediately. Delays are years. Conversion
   closes its office immediately and retirement releases a buildable lot next
   year only if the asset occupied one. Displaced households remain in demand.
-- The deadline is 60 seconds per plan by default. Invalid shapes fail before
-  metering. A semantic rejection allows one retry. A second rejection or
-  timeout commits `{"kind":"caretaker"}`. This preserves taxes, pay, zoning,
+- Each phase has a separate 60-second deadline by default. Invalid shapes fail
+  before metering. A semantic rejection allows one retry. A second rejection
+  or timeout selects silence in council or `{"kind":"caretaker"}` in planning.
+  Caretaker preserves taxes, pay, zoning,
   budget allocations, existing works and obligations. Expiring programmes
   and agreements lapse unless renewed. No seat is eliminated.
 
@@ -76,7 +107,8 @@ A bond pays 12 once, then costs three annually for five years. Borrowing
 requires current debt coverage and no arrears. Outstanding post-century
 instalments still contribute to assessed obligations.
 
-Use `budgets: "auto"` for proportional funding by bill, or supply all eight
+With `budgets: "auto"`, fund open starter groups first and expansions second,
+proportionally by bill within each group. Alternatively supply all eight
 fields as integer basis points totalling at most 10,000. The unassigned
 share is saved. A zero share defunds its department. Any number of budget
 shares can change without consuming orders.
@@ -96,8 +128,13 @@ shares can change without consuming orders.
    in catalogue order if affordable. Split the remainder by budget, capping
    each share at its bill and redistributing within funded departments.
    Unfunded maintenance reduces condition by up to ten points per year.
-   Restoring funding prevents further wear. Renewal restores condition.
-3. Hire local public crews. Commission usable capacity limited by condition,
+   Fractional damage carries over. Full funding stops wear. Renewal and
+   emergency repair clear fractional damage. A closed facility has no
+   operating bill until reopening. Immediate repairs reserve that bill.
+3. Hire local public crews, starter groups first. At standard pay, new
+   public homes, towers, freight yards, buses, substations, waterworks
+   and sewers each use half a credit and five staff per year. Metro uses
+   one credit and ten staff. Commission usable capacity limited by condition,
    funding and paid staff hours. Dispatch local backup, generation and grid
    trade. Prioritise water and sanitation, health and safety, occupied homes,
    education, transport, other services, firms and vacant homes. Share
@@ -116,7 +153,16 @@ shares can change without consuming orders.
    can remove a household worker next year. Health, clean air and safety
    affect survival. Traffic, industry and gas dispatch affect exposure.
 6. Settle wages, fares, property tax, benefits, private spending, wear and
-   municipal receipts. The six-credit annual grant arrives at closing.
+   municipal receipts. [Crime and fire](CIVIC.md) depend on local conditions,
+   patrols and funded `community_outreach` (one ward, one credit per year).
+   Unresolved calls reduce safety. Unsolved cases carry into later years.
+   Repairs divert retail demand. After rent and fares, households pay up to
+   200 cents per child and 400 per adult for necessities. A quarter of actual
+   payments, rounded down per household, plus remaining disposable income
+   generate local demand. Each 1,000 cents supports one shop order next year.
+   The six-credit annual grant arrives at closing plus 50 cents per housed,
+   utility-served resident above 2,500, counted before migration. See
+   `ledger.servicedResidents`, `growthGrant` and `localEssentials`.
    Market rents rise by 25 cents below 5% vacancy and fall by 25 above
    12%, bounded to 150–700 cents. Count occupied homes plus spare market
    homes with water, sewer and power. Hold rent where no market home has
@@ -172,7 +218,7 @@ livelihoods ages 18–64. An empty opening city earns zero that year.
 | Healthcare | 9 | Treatment received |
 | Education | 9 | Pupil served |
 | Mobility | 8 | Timely, reliable primary journey |
-| Safety | 7 | Both fire and patrol coverage |
+| Safety | 7 | Fire and patrol coverage adjusted for unresolved incidents |
 | Utilities | 7 | Housed with power, water and sewer access |
 | Culture | 5 | Recreation received |
 | Environment | 5 | Ward within air and noise limits |

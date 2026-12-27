@@ -163,29 +163,48 @@ function rooms(city: City) {
 
 function protect(city: City, routes: Routes, capacity: ReturnType<typeof rooms>, roster: Claim[]) {
   const { fire, patrol, dispatch } = capacity;
-  for (const local of [true, false]) {
-    if (!local && !dispatch.length) break;
-    for (const { ward, person } of roster) {
-      if (person.safe) continue;
-      const adjacent = (p: Place) => p.left > 0 && corridor(routes, city.id, p.ward, ward.id);
-      const here = (p: Place) => p.left > 0 && p.ward === ward.id;
-      const f = fire.find(here) ?? (!local && fire.find(adjacent));
-      const police = patrol.find(here) ?? (!local && patrol.find(adjacent));
-      if (!f || !police) continue;
-      let crossings = Number(f.ward !== ward.id) + Number(police.ward !== ward.id);
-      if (crossings > 0) {
-        if (dispatch.reduce((sum, p) => sum + p.left, 0) < crossings) continue;
-        for (const post of dispatch) {
-          const n = Math.min(crossings, post.left);
-          reserve(post, n);
-          crossings -= n;
-          if (!crossings) break;
-        }
-      }
+  for (const { civic } of city.wards) {
+    civic.patrolCovered = 0;
+    civic.fireCovered = 0;
+  }
+  // Book each service independently. A missing fire crew cannot cancel patrols.
+  const waiting: { claim: Claim; hasFire: boolean; hasPatrol: boolean }[] = [];
+  for (const claim of roster) {
+    const { ward, person } = claim;
+    const here = (p: Place) => p.left > 0 && p.ward === ward.id;
+    const f = fire.find(here);
+    const police = patrol.find(here);
+    if (f) {
       reserve(f, 1);
-      reserve(police, 1);
-      person.safe = true;
+      ward.civic.fireCovered++;
     }
+    if (police) {
+      reserve(police, 1);
+      ward.civic.patrolCovered++;
+    }
+    person.safe = !!f && !!police;
+    if (!person.safe && dispatch.length) waiting.push({ claim, hasFire: !!f, hasPatrol: !!police });
+  }
+  function lend(places: Place[], ward: Ward) {
+    const desk = dispatch.find((p) => p.left > 0);
+    if (!desk) return false;
+    const provider = places.find((p) => p.left > 0 && corridor(routes, city.id, p.ward, ward.id));
+    if (!provider) return false;
+    reserve(desk, 1);
+    reserve(provider, 1);
+    return true;
+  }
+  for (const request of waiting) {
+    const { ward, person } = request.claim;
+    if (!request.hasFire && lend(fire, ward)) {
+      ward.civic.fireCovered++;
+      request.hasFire = true;
+    }
+    if (!request.hasPatrol && lend(patrol, ward)) {
+      ward.civic.patrolCovered++;
+      request.hasPatrol = true;
+    }
+    person.safe = request.hasFire && request.hasPatrol;
   }
 }
 

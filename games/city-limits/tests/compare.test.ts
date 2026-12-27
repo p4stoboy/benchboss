@@ -98,4 +98,73 @@ describe("City Limits paired balance report", () => {
     required(required(games[0])[0]).score += 0.01;
     expect(() => compare(games, study(), 1)).toThrow(/Score/);
   });
+  it("counts strict population thresholds, closing economic outcomes and every shortfall year", () => {
+    const changed = study();
+    const group = changed.flat().filter((r) => r.variant === "baseline" && r.strategy === "growth");
+    for (const [i, r] of group.entries()) {
+      const people = [499, 500, 2501][i] ?? 2500;
+      r.deaths = Math.max(0, 2500 - people);
+      r.births = Math.max(0, people - 2500);
+      r.shortfallYears = i < 2 ? 3 : 0;
+      r.snapshots = [
+        [5, 2, 10, 0, 25, 10],
+        [100, people, 200, 3000 * r.n, 50, 1.25],
+      ];
+    }
+    const text = compare(study(), changed.reverse(), 1);
+    expect(text).toContain("| growth | 0 → 1 | 0 → 1 | 0 → 200 | 0.00 → 1.25 | 0 → 6 |");
+    expect(text).toContain("| All | 0 → 1 | 0 → 1 | 0 → 25 |");
+  });
+  it("isolates eight-seat reserve decisions from duels and simultaneous changes", () => {
+    const changed = study();
+    for (const r of changed.flat()) {
+      if (r.strategy !== "balanced") continue;
+      if (r.variant === "cautious" && r.n === 8) r.shortfallYears = 1;
+      else if (r.variant === "baseline" && r.n === 8) r.shortfallYears = 4;
+      else r.shortfallYears = 90;
+    }
+    const text = compare(study(), changed.reverse(), 1);
+    expect(text).toMatch(/\| Balanced \| .* \| 0.00 → 4.00 \|/);
+    expect(text).toMatch(/\| Cautious \| .* \| 0.00 → 1.00 \|/);
+  });
+  it("accepts explicit historical revision labels and refuses malformed labels", () => {
+    const games = study();
+    expect(compare(games, games, 1, ["1.0.0", "1.1.0"])).toContain("1.0.0 → 1.1.0 across");
+    expect(() => compare(games, games, 1, ["unknown", "1.2.0"])).toThrow(/revision/);
+  });
+  it("rejects partially instrumented studies and case counts that fail to reconcile", () => {
+    const games = study();
+    const row = required(required(games[0])[0]);
+    row.activity = {
+      letters: 0,
+      offers: 1,
+      contracts: 1,
+      agreements: 0,
+      entries: 1,
+      outreachYears: 0,
+      crimes: 3,
+      fires: 2,
+      solved: 1,
+      unsolved: 2,
+      contained: 1,
+      privateNet: -500,
+    };
+    expect(() => compare(games, games, 1)).toThrow(/civic/);
+    for (const r of games.flat()) r.activity = { ...required(row.activity) };
+    expect(() => compare(games, games, 1)).not.toThrow();
+    required(row.activity).solved++;
+    expect(() => compare(games, games, 1)).toThrow(/civic/);
+    required(row.activity).solved--;
+    required(row.activity).contracts++;
+    expect(() => compare(games, games, 1)).toThrow(/civic/);
+  });
+  it("rejects impossible shortfall counts and negative closing balances", () => {
+    const games = study();
+    const r = required(required(games[0])[0]);
+    r.shortfallYears = 101;
+    expect(() => compare(study(), games, 1)).toThrow(/economic/);
+    r.shortfallYears = 0;
+    required(r.snapshots[0])[5] = -1;
+    expect(() => compare(study(), games, 1)).toThrow(/economic/);
+  });
 });

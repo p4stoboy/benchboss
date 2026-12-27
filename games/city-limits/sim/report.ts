@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { required } from "../src/model";
+import { CREDIT, required } from "../src/model";
 import { weights } from "../src/population";
 import { controls, fixtures, type simulate } from "./run";
 import { strategies } from "./strategies";
@@ -70,6 +70,37 @@ export function report(matches: Game[], rounds: number) {
   });
   const all = checked.flat();
   const rows = all.filter((r) => r.variant === "baseline");
+  const interactive = all.some((r) => r.activity !== undefined);
+  if (interactive) {
+    const fields = [
+      "letters",
+      "entries",
+      "agreements",
+      "offers",
+      "contracts",
+      "outreachYears",
+      "crimes",
+      "solved",
+      "unsolved",
+      "fires",
+      "contained",
+      "privateNet",
+    ] as const;
+    for (const r of all) {
+      const a = r.activity;
+      if (
+        !a ||
+        fields.some((k) => !Number.isSafeInteger(a[k]) || (k !== "privateNet" && a[k] < 0)) ||
+        a.solved + a.unsolved !== a.crimes ||
+        a.fires < a.contained ||
+        a.contracts > a.offers ||
+        a.offers > 20 ||
+        a.entries > 20 ||
+        a.outreachYears > 100
+      )
+        throw Error("Inconsistent civic or mayor activity");
+    }
+  }
   const text = [
     "# City Limits simulation results",
     "",
@@ -168,6 +199,27 @@ export function report(matches: Game[], rounds: number) {
     text.push(
       `| ${n} | ${games.length} | ${fixed(mean(a, (r) => r.score))} | ${Math.round(mean(a, (r) => r.directMoves))} | ${fixed(gap)} |`,
     );
+  }
+  if (interactive) {
+    text.push(
+      "",
+      "## Council and civic activity",
+      "",
+      "Totals over baseline starts only. Agreements count signatories. Open cases are measured at year 100. Outreach counts funded city-years. Net payments are sponsor receipts less dues, in credits.",
+      "",
+      "| Script | Letters | Diary entries | Agreements | Offers | Signed | Net payments | Outreach | Crimes | Solved | Open | Fires | Contained |",
+      "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    );
+    for (const name of [...strategies, "All"]) {
+      const actions = rows
+        .filter((r) => name === "All" || r.strategy === name)
+        .map((r) => required(r.activity));
+      const total = (field: keyof (typeof actions)[number]) =>
+        actions.reduce((sum, a) => sum + a[field], 0);
+      text.push(
+        `| ${name} | ${total("letters")} | ${total("entries")} | ${total("agreements")} | ${total("offers")} | ${total("contracts")} | ${fixed(total("privateNet") / CREDIT)} | ${total("outreachYears")} | ${total("crimes")} | ${total("solved")} | ${total("unsolved")} | ${total("fires")} | ${total("contained")} |`,
+      );
+    }
   }
   return `${text.join("\n")}\n`;
 }

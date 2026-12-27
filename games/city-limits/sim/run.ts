@@ -1,7 +1,10 @@
 import { mkSeatId } from "@benchboss/core";
+import { deliverCouncil } from "../src/council";
+import { offerFor } from "../src/interests";
 import { required } from "../src/model";
 import { quote } from "../src/plans";
 import { type Receipt, createWorld, resolve } from "../src/resolve";
+import { respond, speak } from "./mayors";
 import { type Strategy, strategies, strategy } from "./strategies";
 type Variant = "baseline" | "no-transport" | "no-flats" | "cautious" | "mirror" | "faceoff";
 interface Fixture {
@@ -58,7 +61,7 @@ export function controls(rounds: number): Fixture[] {
       out.push({ seed: `mirror:${i}:${n}`, lineup: Array(n).fill("caretaker"), variant: "mirror" });
   return out;
 }
-export function simulate({ seed, lineup, variant = "baseline" }: Fixture) {
+export function simulate({ seed, lineup, variant = "baseline" }: Fixture, withCouncil = false) {
   const world = createWorld(
     lineup.map((_, i) => mkSeatId(i)),
     seed,
@@ -66,15 +69,25 @@ export function simulate({ seed, lineup, variant = "baseline" }: Fixture) {
   const rows: Receipt[] = [];
   const counts = lineup.map(() => 0);
   const actions = lineup.map((): Record<string, number> => ({}));
+  const activity = lineup.map(() => ({ letters: 0, offers: 0, contracts: 0, agreements: 0 }));
   while (world.year < 100) {
+    const council = withCouncil
+      ? deliverCouncil(
+          world,
+          world.cities.map((c) => speak(world, c, required(lineup[c.id]))),
+        )
+      : null;
+    if (council)
+      for (const city of world.cities) {
+        const totals = required(activity[city.id]);
+        totals.letters += council.letters.filter((l) => l.from === city.seat).length;
+        if (offerFor(world, city)) totals.offers++;
+      }
     const plans = world.cities.map((c) => {
       const policy = required(lineup[c.id]);
-      const p = strategy(
-        world,
-        c,
-        policy,
-        (variant === "cautious" || variant === "faceoff") && policy === "balanced",
-      );
+      const cautious = (variant === "cautious" || variant === "faceoff") && policy === "balanced";
+      const original = strategy(world, c, policy, cautious);
+      const p = council ? respond(world, c, policy, council, original, cautious) : original;
       if (policy === "transit" && p.kind === "plan") {
         if (variant === "no-transport" || variant === "faceoff")
           p.orders = p.orders.filter(
@@ -91,6 +104,12 @@ export function simulate({ seed, lineup, variant = "baseline" }: Fixture) {
       return p.kind === "plan" ? { ...p, orders: q.orders } : p;
     });
     rows.push(...resolve(world, plans));
+    if (council)
+      for (const city of world.cities) {
+        const totals = required(activity[city.id]);
+        if (city.contract) totals.contracts++;
+        totals.agreements += city.pacts.filter((p) => p.start === world.year - 3).length;
+      }
   }
   return world.cities.map((c) => {
     const years = rows.filter((r) => r.city === c.id);
@@ -102,6 +121,24 @@ export function simulate({ seed, lineup, variant = "baseline" }: Fixture) {
       strategy: required(lineup[c.id]),
       orders: counts[c.id],
       actions: actions[c.id],
+      ...(withCouncil
+        ? {
+            activity: {
+              ...required(activity[c.id]),
+              entries: c.diary.length,
+              outreachYears: years.filter((r) => r.funded.includes("community_outreach")).length,
+              crimes: years.reduce((n, r) => n + r.ledger.civic.crimes, 0),
+              fires: years.reduce((n, r) => n + r.ledger.civic.fires, 0),
+              solved: years.reduce((n, r) => n + r.ledger.civic.solved, 0),
+              unsolved: c.ledger.civic.unsolved,
+              contained: years.reduce((n, r) => n + r.ledger.civic.contained, 0),
+              privateNet: years.reduce(
+                (n, r) => n + r.ledger.privateRevenue - r.ledger.privateCost,
+                0,
+              ),
+            },
+          }
+        : {}),
       score: c.score / 1000000,
       rank: 1 + world.cities.filter((x) => x.score > c.score).length,
       ratings: c.totals.map((x) => x / 10000),
@@ -138,6 +175,8 @@ export function simulate({ seed, lineup, variant = "baseline" }: Fixture) {
 
 if (import.meta.main) {
   const [rounds = 1, shard = 0, shards = 1] = Bun.argv.slice(2).map(Number);
+  const mode = Bun.argv[6] ?? "original";
+  if (!["original", "council"].includes(mode)) throw Error("unknown mayor policy mode");
   const scheduled: Fixture[] =
     Bun.argv[5] === "controls"
       ? controls(rounds)
@@ -148,6 +187,6 @@ if (import.meta.main) {
         : fixtures(rounds);
   for (const [i, f] of scheduled.entries()) {
     if (i % shards !== shard) continue;
-    console.log(JSON.stringify(simulate(f)));
+    console.log(JSON.stringify(simulate(f, mode === "council")));
   }
 }

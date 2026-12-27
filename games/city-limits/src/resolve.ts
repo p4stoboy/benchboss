@@ -1,7 +1,9 @@
 import { type SeatId, createRng } from "@benchboss/core";
 import { CATALOG } from "./catalog";
+import { civic, emptyCivic } from "./civic";
 import { closeAccounts, fund, ledger } from "./finance";
 import { asset, dispatch, exposure, initialAssets, staff } from "./infrastructure";
+import { applyContract, offerFor, settleContract } from "./interests";
 import {
   CREDIT,
   type City,
@@ -25,6 +27,7 @@ export function createWorld(seats: SeatId[], seed: string): World {
       id,
       wards: WARDS.map((_, id) => ({
         id,
+        civic: emptyCivic(),
         accessible: false,
         traffic: 0,
         zone: "mixed",
@@ -59,6 +62,8 @@ export function createWorld(seats: SeatId[], seed: string): World {
       pacts: [],
       orders: [],
       message: "",
+      diary: [],
+      contract: null,
       active: [],
       emergency: [],
       escrow: [],
@@ -114,9 +119,12 @@ function commission(c: City, year: number) {
       case "retire":
         if (o.ward) required(c.wards[w]).sites++;
         break;
-      case "renew":
-        required(c.assets.find((a) => a.id === o.asset)).condition = 100;
+      case "renew": {
+        const asset = required(c.assets.find((a) => a.id === o.asset));
+        asset.condition = 100;
+        asset.wearRemainder = 0;
         break;
+      }
       case "retrofit":
         required(c.assets.find((a) => a.id === o.asset)).retrofit = true;
         break;
@@ -239,6 +247,7 @@ function trigger(c: City, o: Order) {
     const a = c.assets.find((a) => a.id === o.asset);
     if (!a || a.condition >= 50) return false;
     a.condition += required(CATALOG.emergency_repair).capacity;
+    a.wearRemainder = 0;
     return true;
   }
   const w = required(c.wards[wardIndex(o.ward)]);
@@ -275,6 +284,7 @@ function annual(world: World): Receipt[] {
     fund(c, year, unmatched);
   }
   staff(world);
+  for (const city of cities) applyContract(city, year);
   demand(world);
   dispatch(world);
   const network = routes(world);
@@ -282,6 +292,8 @@ function annual(world: World): Receipt[] {
   const forecast = copyRoutes(network);
   serve(world, network);
   accounts(world);
+  for (const city of cities) settleContract(city, year);
+  civic(world);
   exposure(world);
   for (const city of cities) {
     closeAccounts(city, year);
@@ -325,6 +337,12 @@ export function resolve(world: World, plans: Plan[]): Receipt[] {
     throw Error("incomplete or terminal plan");
   for (const c of world.cities) {
     const p = required(plans[c.id]);
+    c.contract = p.kind === "plan" && p.acceptOffer ? offerFor(world, c) : null;
+    if (p.kind === "plan") {
+      if (p.acceptOffer !== undefined && p.acceptOffer !== c.contract?.id)
+        throw Error("private offer unavailable");
+      if (p.diary) c.diary.push({ year: world.year + 1, text: p.diary });
+    }
     c.orders = p.kind === "caretaker" ? [] : p.orders;
     c.message = p.kind === "caretaker" ? "" : p.message;
     if (p.kind === "plan") c.budgets = p.budgets;

@@ -9,8 +9,10 @@ import {
   verifyPluginReplay,
 } from "@benchboss/referee";
 import { gameConfig } from "../../tests/config";
+import { respond, speak } from "../sim/mayors";
 import { simulate } from "../sim/run";
 import { strategies, strategy } from "../sim/strategies";
+import { silence } from "../src/council";
 import { required } from "../src/model";
 import { plugin } from "../src/plugin";
 
@@ -24,6 +26,19 @@ function session(n = 2, seed = "hidden-seed") {
     defaultAction: plugin.safeDefault,
   });
 }
+function planning(s: ReturnType<typeof session>, withCouncil = false) {
+  let current = s;
+  for (const { seat } of s.state.world.cities.slice().reverse()) {
+    const w = s.state.world;
+    const c = required(w.cities.find((x) => x.seat === seat));
+    const input = withCouncil ? speak(w, c, required(strategies[c.id])) : silence();
+    const r = step(current, { kind: "callTool", seat, tool: "match.council", input });
+    expect(r.output.ok).toBeTrue();
+    current = r.session;
+  }
+  expect(current.state.phase).toBe("plan");
+  return current;
+}
 const tool = "match.plan";
 const mayor = mkSeatId(0);
 const other = mkSeatId(1);
@@ -35,7 +50,7 @@ const plan = {
 } as const;
 describe("City Limits v1", () => {
   it("keeps an uncommitted rival's observations identical across different sealed plans", () => {
-    const initial = session();
+    const initial = planning(session());
     const submit = (input: unknown) =>
       step(initial, { kind: "callTool", tool, seat: mayor, input }).session;
     const a = submit(plan);
@@ -55,7 +70,7 @@ describe("City Limits v1", () => {
     expect(a.state.world.cities[0]?.message).toBe("");
   });
   it("charges semantic retries, defaults on exhaustion and times out the other seat exactly once", () => {
-    let s = step(session(), { kind: "advanceTime", at: 0 }).session;
+    let s = planning(step(session(), { kind: "advanceTime", at: 0 }).session);
     const input = { ...plan, orders: [{ id: "study", topic: "Applied science" }] };
     const first = step(s, { kind: "callTool", seat: mayor, tool, input });
     expect(first.output.ok).toBeFalse();
@@ -65,7 +80,9 @@ describe("City Limits v1", () => {
     s = step(s, { kind: "advanceTime", at: 60000 }).session;
     expect(s.state.world.year).toBe(5);
     expect(s.state.world.cities.every((c) => !c.topics.length)).toBeTrue();
-    expect(step(s, { kind: "callTool", seat: mayor, tool, input: plan }).output.ok).toBeTrue();
+    expect(
+      step(planning(s), { kind: "callTool", seat: mayor, tool, input: plan }).output.ok,
+    ).toBeTrue();
   });
   it("rejects invalid lobby sizes, alternate revisions and injected rule overrides", () => {
     const cfg = gameConfig(plugin.manifest, "illegal", [mayor, other]);
@@ -73,6 +90,7 @@ describe("City Limits v1", () => {
       { ...cfg, seats: [mayor] },
       { ...cfg, identity: { ...cfg.identity, revision: "other" } },
       { ...cfg, identity: { ...cfg.identity, revision: "1.0.0" } },
+      { ...cfg, identity: { ...cfg.identity, revision: "1.1.0" } },
       { ...cfg, rules: { years: 5 } },
     ])
       expect(() => plugin.makeGame().newMatch(c, "seed")).toThrow();
@@ -81,9 +99,18 @@ describe("City Limits v1", () => {
     const seed = "parity";
     let s = step(session(8, seed), { kind: "advanceTime", at: 0 }).session;
     for (let turn = 0; turn < 20; turn++) {
+      s = planning(s, true);
       const w = s.state.world;
       for (const c of w.cities.slice().reverse()) {
-        const input = strategy(w, c, required(strategies[c.id]));
+        const policy = required(strategies[c.id]);
+        const input = respond(
+          w,
+          c,
+          policy,
+          required(s.state.council ?? undefined),
+          strategy(w, c, policy),
+          false,
+        );
         const r = step(s, { kind: "callTool", tool, input, seat: c.seat });
         expect(r.output.ok).toBeTrue();
         s = r.session;
@@ -91,11 +118,17 @@ describe("City Limits v1", () => {
       expect(s.state.world.year).toBe((turn + 1) * 5);
     }
     const log = sessionLog(s);
-    const summary = simulate({ seed, lineup: [...strategies] });
+    const summary = simulate({ seed, lineup: [...strategies] }, true);
+    expect(summary.some((r) => required(r.activity).contracts > 0)).toBeTrue();
+    expect(summary.some((r) => required(r.activity).outreachYears > 0)).toBeTrue();
     const result = plugin.publicView(s.state).result;
     for (const c of summary) {
       expect(plugin.makeGame().score(s.state)[mkSeatId(c.city)]).toBe(c.score);
       expect(result?.seats[c.city]?.placement).toBe(c.rank);
+      expect(s.state.world.cities[c.city]?.diary.length).toBe(required(c.activity).entries);
+      expect(s.state.world.cities[c.city]?.ledger.civic.unsolved).toBe(
+        required(c.activity).unsolved,
+      );
       expect(s.state.census[c.city]?.people).toBe(c.snapshots.at(-1)?.[1]);
     }
     expect(plugin.makeGame().legalActions(s.state, mayor)).toEqual([]);

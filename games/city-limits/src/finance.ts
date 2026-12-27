@@ -1,4 +1,5 @@
 import { CATALOG } from "./catalog";
+import { emptyCivic } from "./civic";
 import { bill } from "./infrastructure";
 import { CREDIT, type City, DEPARTMENTS, type Ledger, required, split } from "./model";
 import { orderPrice } from "./plans";
@@ -7,6 +8,12 @@ import { RAIL_FARE } from "./transport";
 export function ledger(open: number, count: number): Ledger {
   return {
     open,
+    civic: emptyCivic(),
+    privateCost: 0,
+    privateRevenue: 0,
+    servicedResidents: 0,
+    growthGrant: 0,
+    localEssentials: 0,
     ageBands: Array(7).fill(0),
     deathBands: Array(7).fill(0),
     direct: Array(count).fill(0),
@@ -87,23 +94,26 @@ export function fund(city: City, year: number, unmatched: number) {
     if (fixed) l.programs += price;
   }
   l.held = city.cash - funds;
-  const groups = DEPARTMENTS.map((d) =>
-    city.assets.filter((a) => a.department === d && a.privateUntil < year),
-  );
+  for (const a of city.assets) a.allocated = 0;
+  const open = city.assets.filter((a) => a.upkeep > 0 && a.condition > 0 && a.privateUntil < year);
+  const budgets = city.budgets;
+  // A partial automatic budget keeps the shared ward crews working first.
+  const groups =
+    budgets === "auto"
+      ? [open.filter((a) => a.group === a.id), open.filter((a) => a.group !== a.id)]
+      : DEPARTMENTS.map((d) => open.filter((a) => a.department === d));
   const costs = groups.map((group) => group.map((a) => bill(a, city.pay)));
   const bills = costs.map(sum);
   l.upkeep = sum(bills);
-  const auto = city.budgets === "auto";
-  const weights = DEPARTMENTS.map((d, i) =>
-    city.budgets === "auto" ? required(bills[i]) : city.budgets[d],
-  );
   const pool = Math.min(l.upkeep, funds);
-  const allocations = distribute(
-    auto ? pool : Math.floor((pool * sum(weights)) / 10000),
-    weights,
-    bills,
-  );
-  for (const a of city.assets) a.allocated = 0;
+  let allocations: number[];
+  if (budgets === "auto") {
+    const base = Math.min(pool, required(bills[0]));
+    allocations = [base, pool - base];
+  } else {
+    const weights = DEPARTMENTS.map((d) => budgets[d]);
+    allocations = distribute(Math.floor((pool * sum(weights)) / 10000), weights, bills);
+  }
   for (const [i, group] of groups.entries()) {
     const shares = split(required(allocations[i]), required(costs[i]));
     for (const [j, a] of group.entries()) a.allocated = required(shares[j]);
@@ -115,7 +125,17 @@ export function closeAccounts(city: City, year: number) {
   // A cross-city hire books exactly one rail leg. Its fare is already
   // deducted from household income. Local feeder fares stay separate.
   l.railFares = l.commuters * RAIL_FARE;
-  l.recurring = 6 * CREDIT + l.incomeTax + l.propertyTax + l.levies + l.exports + l.railFares;
+  l.growthGrant = Math.max(0, l.servicedResidents - 2500) * 50;
+  l.recurring =
+    6 * CREDIT +
+    l.growthGrant +
+    l.privateRevenue -
+    l.privateCost +
+    l.incomeTax +
+    l.propertyTax +
+    l.levies +
+    l.exports +
+    l.railFares;
   l.obligations += l.upkeep + l.due + l.imports + city.tail;
   const spent = l.operating + l.programs + l.imports;
   if (spent > city.cash)

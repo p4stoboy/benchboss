@@ -1,4 +1,6 @@
 import type { SeatId } from "@benchboss/core";
+import type { CivicStats } from "./civic";
+import type { Offer } from "./interests";
 export const WARDS = ["Centre", "Works", "Heights", "Harbour"] as const;
 export const DEPARTMENTS = [
   "housing",
@@ -13,6 +15,7 @@ export const DEPARTMENTS = [
 export type Department = (typeof DEPARTMENTS)[number];
 export type Budgets = "auto" | Record<Department, number>;
 export const CREDIT = 25000;
+export const RETAIL_ORDER = 1000;
 export interface Order {
   id: string;
   ward?: string;
@@ -28,7 +31,14 @@ export interface Order {
 }
 export type Plan =
   | { kind: "caretaker" }
-  | { kind: "plan"; orders: Order[]; budgets: Budgets; message: string };
+  | {
+      kind: "plan";
+      orders: Order[];
+      budgets: Budgets;
+      message: string;
+      diary?: string;
+      acceptOffer?: string;
+    };
 export interface Person {
   id: number;
   age: number;
@@ -65,6 +75,7 @@ export interface Household {
   affordable: boolean;
 }
 export interface Ward {
+  civic: CivicStats;
   accessible: boolean;
   traffic: number;
   id: number;
@@ -99,6 +110,7 @@ export interface Asset {
   reverseSlots: number;
   secondary: number;
   wear: number;
+  wearRemainder: number;
   site: boolean;
   retrofit: boolean;
   infill: boolean;
@@ -139,6 +151,12 @@ export interface Pact {
   hold: number;
 }
 export interface Ledger {
+  civic: CivicStats;
+  privateRevenue: number;
+  privateCost: number;
+  servicedResidents: number;
+  growthGrant: number;
+  localEssentials: number;
   ageBands: number[];
   deathBands: number[];
   direct: number[];
@@ -175,6 +193,8 @@ export interface Ledger {
   departures: number;
 }
 export interface City {
+  diary: { year: number; text: string }[];
+  contract: Offer | null;
   id: number;
   seat: SeatId;
   wards: Ward[];

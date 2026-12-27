@@ -5,6 +5,7 @@ import {
   type City,
   type Household,
   type Person,
+  RETAIL_ORDER,
   WARDS,
   type World,
   draw,
@@ -64,7 +65,7 @@ export function demand(world: World) {
   for (const city of world.cities) {
     const population = city.households.reduce((sum, h) => sum + h.members.length, 0);
     const quantity = {
-      shops: Math.floor(city.spending / 1000),
+      shops: Math.floor(city.spending / RETAIL_ORDER),
       factory: 80 + Math.floor(population / 10) + 10 * city.opened + 40 * city.wins,
       office: Math.floor((city.retail + city.factories) / 2) + Math.floor(population / 20),
       research_park: 30 + Math.floor(city.offices / 4),
@@ -380,12 +381,23 @@ export function accounts(world: World) {
     }
     transfer(city, "rent_aid");
     for (const h of city.households) {
-      let disposable = h.income - h.rent;
-      for (const person of h.members) disposable -= (person.age < 18 ? 200 : 400) + person.fare;
+      let available = h.income - h.rent;
+      let essentials = 0;
+      for (const person of h.members) {
+        available -= person.fare;
+        essentials += person.age < 18 ? 200 : 400;
+      }
+      // Only paid purchases return as shop orders. Rent, fares and unmet
+      // needs generate no retail demand.
+      const disposable = available - essentials;
+      const paid = Math.max(0, Math.min(available, essentials));
+      city.ledger.localEssentials += Math.floor(paid / 4);
+      if (h.home !== "none" && h.serviced) city.ledger.servicedResidents += h.members.length;
       h.gap = Math.max(0, -disposable);
       h.stress = h.home !== "none" && h.rent * 100 > h.income * 35;
       h.affordable = h.home !== "none" && !h.stress;
       city.spending += Math.max(0, disposable);
     }
+    city.spending += city.ledger.localEssentials;
   }
 }

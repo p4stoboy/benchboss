@@ -15,7 +15,7 @@
     "url": "https://github.com/p4stoboy/benchboss.git",
     "directory": "games/city-limits"
   },
-  "files": ["src", "LICENSE", "README.md", "RULES.md"],
+  "files": ["src", "LICENSE", "README.md", "RULES.md", "CIVIC.md", "INTERESTS.md"],
   "exports": {
     ".": "./src/index.ts"
   },

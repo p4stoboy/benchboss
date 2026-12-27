@@ -1,6 +1,6 @@
 # City Limits balance comparison
 
-1.0.0 → 1.1.0 across 1080 paired matches and 5168 paired city histories. Each pair has the same scenario, seed and seat order. Counts include reversed seats and are correlated.
+1.1.0 → 1.2.0 across 1080 paired matches and 5168 paired city histories. Each pair has the same scenario, seed and seat order. Counts include reversed seats and are correlated.
 
 ## Baseline strategies
 
@@ -8,27 +8,43 @@
 
 | Script | Wins | Opponents beaten (%) | Rank ↑ / = / ↓ | Mean score | Mean residents | Mean shortfall years |
 | --- | --- | --- | --- | --- | --- | --- |
-| caretaker | 32 → 39 | 47.30 → 53.34 | 116 / 139 / 65 | 77.04 → 71.59 | 2384 → 2492 | 0.00 → 0.00 |
-| growth | 17 → 5 | 24.29 → 7.33 | 38 / 134 / 148 | 75.95 → 68.70 | 2015 → 2045 | 9.73 → 12.47 |
-| industry | 18 → 47 | 23.27 → 39.61 | 162 / 110 / 48 | 77.39 → 72.55 | 3462 → 3729 | 0.00 → 0.00 |
-| services | 50 → 180 | 40.08 → 78.49 | 216 / 79 / 25 | 76.65 → 71.94 | 2365 → 2306 | 5.09 → 13.38 |
-| green | 81 → 83 | 54.16 → 57.88 | 121 / 112 / 87 | 77.02 → 71.73 | 1911 → 2056 | 11.94 → 5.34 |
-| transit | 194 → 69 | 81.23 → 57.94 | 46 / 81 / 193 | 78.36 → 71.87 | 1981 → 3025 | 8.15 → 0.80 |
-| austerity | 123 → 161 | 77.51 → 81.02 | 107 / 150 / 63 | 77.78 → 72.39 | 2371 → 2498 | 0.00 → 0.00 |
-| balanced | 93 → 24 | 52.17 → 24.38 | 52 / 85 / 183 | 76.48 → 68.85 | 1860 → 1324 | 15.70 → 25.40 |
+| caretaker | 39 → 8 | 53.34 → 22.35 | 10 / 85 / 225 | 71.59 → 73.29 | 2492 → 2434 | 0.00 → 0.00 |
+| growth | 5 → 1 | 7.33 → 0.42 | 1 / 229 / 90 | 68.70 → 70.98 | 2045 → 2764 | 12.47 → 0.00 |
+| industry | 47 → 29 | 39.61 → 34.55 | 78 / 136 / 106 | 72.55 → 75.00 | 3729 → 3378 | 0.00 → 0.00 |
+| services | 180 → 125 | 78.49 → 77.56 | 76 / 121 / 123 | 71.94 → 75.05 | 2306 → 2872 | 13.38 → 3.77 |
+| green | 83 → 233 | 57.88 → 89.53 | 213 / 86 / 21 | 71.73 → 75.67 | 2056 → 2679 | 5.34 → 0.00 |
+| transit | 69 → 20 | 57.94 → 33.89 | 35 / 93 / 192 | 71.87 → 74.22 | 3025 → 2903 | 0.80 → 0.00 |
+| austerity | 161 → 39 | 81.02 → 57.01 | 13 / 98 / 209 | 72.39 → 74.28 | 2498 → 2438 | 0.00 → 0.00 |
+| balanced | 24 → 153 | 24.38 → 84.69 | 280 / 33 / 7 | 68.85 → 75.96 | 1324 → 3322 | 25.40 → 0.00 |
+
+## Baseline population and finances
+
+Population thresholds count cities at year 100. Jobs and treasury balances are per-city means at that point. Total shortfall years sum the years of insufficient operating funds across all starts in the row.
+
+| Script | Below 500 | Above 2,500 | Mean jobs | Mean credits | Total shortfall years |
+| --- | --- | --- | --- | --- | --- |
+| caretaker | 1 → 1 | 181 → 164 | 734 → 921 | 778.78 → 893.84 | 0 → 0 |
+| growth | 10 → 1 | 101 → 244 | 679 → 1042 | 14.74 → 211.68 | 3990 → 0 |
+| industry | 0 → 0 | 320 → 319 | 1645 → 1547 | 435.52 → 667.06 | 0 → 0 |
+| services | 26 → 0 | 169 → 291 | 897 → 1227 | 20.79 → 22.93 | 4280 → 1207 |
+| green | 15 → 2 | 107 → 239 | 633 → 984 | 50.91 → 286.04 | 1709 → 0 |
+| transit | 1 → 0 | 275 → 295 | 1273 → 1305 | 76.93 → 387.36 | 255 → 0 |
+| austerity | 0 → 2 | 180 → 172 | 723 → 907 | 639.71 → 757.95 | 0 → 0 |
+| balanced | 115 → 0 | 68 → 301 | 512 → 1363 | 21.40 → 261.20 | 8128 → 0 |
+| All | 168 → 6 | 1401 → 2025 | 887 → 1162 | 254.85 → 436.01 | 18362 → 1207 |
 
 ## Wins by player count
 
 | Script | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| caretaker | 17 → 24 | 9 → 6 | 5 → 5 | 1 → 3 | 0 → 0 | 0 → 0 | 0 → 1 |
-| growth | 6 → 5 | 2 → 0 | 0 → 0 | 2 → 0 | 4 → 0 | 0 → 0 | 3 → 0 |
-| industry | 14 → 32 | 1 → 8 | 2 → 4 | 1 → 3 | 0 → 0 | 0 → 0 | 0 → 0 |
-| services | 43 → 51 | 3 → 19 | 3 → 19 | 1 → 22 | 0 → 29 | 0 → 15 | 0 → 25 |
-| green | 27 → 19 | 9 → 10 | 11 → 10 | 14 → 9 | 11 → 9 | 4 → 15 | 5 → 11 |
-| transit | 53 → 37 | 20 → 6 | 25 → 8 | 24 → 12 | 22 → 2 | 25 → 3 | 25 → 1 |
-| austerity | 39 → 44 | 16 → 12 | 13 → 16 | 14 → 14 | 16 → 23 | 18 → 27 | 7 → 25 |
-| balanced | 25 → 12 | 4 → 3 | 5 → 2 | 7 → 1 | 11 → 1 | 17 → 4 | 24 → 1 |
+| caretaker | 24 → 8 | 6 → 0 | 5 → 0 | 3 → 0 | 0 → 0 | 0 → 0 | 1 → 0 |
+| growth | 5 → 1 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+| industry | 32 → 25 | 8 → 4 | 4 → 0 | 3 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+| services | 51 → 50 | 19 → 21 | 19 → 20 | 22 → 20 | 29 → 11 | 15 → 3 | 25 → 0 |
+| green | 19 → 45 | 10 → 17 | 10 → 20 | 9 → 23 | 9 → 30 | 15 → 45 | 11 → 53 |
+| transit | 37 → 20 | 6 → 0 | 8 → 0 | 12 → 0 | 2 → 0 | 3 → 0 | 1 → 0 |
+| austerity | 44 → 31 | 12 → 4 | 16 → 3 | 14 → 1 | 23 → 0 | 27 → 0 | 25 → 0 |
+| balanced | 12 → 44 | 3 → 18 | 2 → 21 | 1 → 20 | 1 → 23 | 4 → 16 | 1 → 11 |
 | Starts per script | 56 | 24 | 32 | 40 | 48 | 56 | 64 |
 
 ## Baseline outcomes
@@ -37,15 +53,15 @@ Ratings are mean percentages under each revision's definitions. Gross moves coun
 
 | Script | Housing | Mobility | Growth | Gross moves per year | Commuter years per century |
 | --- | --- | --- | --- | --- | --- |
-| caretaker | 69.34 → 55.06 | 99.59 → 59.52 | 1.27 → 25.30 | 242.06 → 131.14 | 0.00 → 0.00 |
-| growth | 81.79 → 56.08 | 98.61 → 58.37 | 0.71 → 23.19 | 127.34 → 148.57 | 0.00 → 0.00 |
-| industry | 79.41 → 72.29 | 99.75 → 69.63 | 25.28 → 45.01 | 189.57 → 124.22 | 0.00 → 0.00 |
-| services | 81.48 → 71.17 | 99.66 → 68.44 | 2.09 → 29.82 | 213.45 → 135.44 | 0.00 → 0.00 |
-| green | 69.88 → 53.56 | 98.98 → 58.53 | 0.50 → 21.23 | 196.32 → 119.09 | 0.00 → 0.00 |
-| transit | 90.17 → 74.20 | 99.72 → 70.66 | 0.74 → 37.48 | 75.37 → 122.99 | 1.45 → 39.75 |
-| austerity | 68.89 → 54.77 | 99.42 → 58.75 | 1.42 → 25.32 | 237.42 → 129.59 | 0.00 → 0.00 |
-| balanced | 76.59 → 57.34 | 98.60 → 62.41 | 2.56 → 23.15 | 164.26 → 116.33 | 91.63 → 301.18 |
-| All | 77.19 → 61.81 | 99.29 → 63.29 | 4.32 → 28.81 | 180.72 → 128.42 | 11.64 → 42.62 |
+| caretaker | 55.06 → 58.93 | 59.52 → 66.53 | 25.30 → 24.38 | 131.14 → 111.82 | 0.00 → 0.00 |
+| growth | 56.08 → 59.10 | 58.37 → 65.21 | 23.19 → 32.67 | 148.57 → 160.74 | 0.00 → 0.00 |
+| industry | 72.29 → 74.84 | 69.63 → 74.15 | 45.01 → 47.07 | 124.22 → 102.91 | 0.00 → 0.00 |
+| services | 71.17 → 76.38 | 68.44 → 75.94 | 29.82 → 36.59 | 135.44 → 124.65 | 0.00 → 0.00 |
+| green | 53.56 → 59.65 | 58.53 → 66.58 | 21.23 → 29.50 | 119.09 → 115.99 | 0.00 → 0.00 |
+| transit | 74.20 → 76.50 | 70.66 → 75.68 | 37.48 → 36.92 | 122.99 → 116.45 | 39.75 → 193.41 |
+| austerity | 54.77 → 58.95 | 58.75 → 65.72 | 25.32 → 25.31 | 129.59 → 111.56 | 0.00 → 0.00 |
+| balanced | 57.34 → 67.56 | 62.41 → 71.60 | 23.15 → 45.34 | 116.33 → 109.11 | 301.18 → 718.63 |
+| All | 61.81 → 66.49 | 63.29 → 70.17 | 28.81 → 34.72 | 128.42 → 119.15 | 42.62 → 114.01 |
 
 ## Regional activity
 
@@ -53,13 +69,13 @@ Baseline totals. Orders count submissions including unmatched offers. Commuting 
 
 | Script | Rail proposals | Care proposals | Power buy orders | Power offers | Export bids | Commuting cities | Commuter years |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| growth | 0 → 0 | 0 → 0 | 385 → 344 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+| growth | 0 → 0 | 0 → 0 | 344 → 415 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
 | industry | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 6400 → 6400 | 0 → 0 | 0 → 0 |
-| services | 0 → 0 | 5309 → 4738 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+| services | 0 → 0 | 4738 → 5530 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
 | green | 0 → 0 | 0 → 0 | 0 → 0 | 5440 → 5440 | 0 → 0 | 0 → 0 | 0 → 0 |
-| transit | 379 → 593 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 28 → 38 | 465 → 12719 |
-| balanced | 378 → 335 | 4433 → 3796 | 0 → 0 | 0 → 0 | 0 → 0 | 34 → 38 | 29321 → 96378 |
-| All | 757 → 928 | 9742 → 8534 | 385 → 344 | 5440 → 5440 | 6400 → 6400 | 62 → 76 | 29786 → 109097 |
+| transit | 593 → 608 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 38 → 38 | 12719 → 61891 |
+| balanced | 335 → 608 | 3796 → 5920 | 0 → 0 | 0 → 0 | 0 → 0 | 38 → 38 | 96378 → 229963 |
+| All | 928 → 1216 | 8534 → 11450 | 344 → 415 | 5440 → 5440 | 6400 → 6400 | 76 → 76 | 109097 → 291854 |
 
 ## Paired policy controls
 
@@ -67,19 +83,28 @@ Score changes compare each altered strategy with its own baseline in the same re
 
 | Scenario | Script | Seats | Starts | Wins | Mean score change | Mean shortfall years |
 | --- | --- | --- | --- | --- | --- | --- |
-| no-transport | transit | 2 | 56 | 55 → 34 | 2.39 → 1.35 | 0.00 → 0.00 |
-| no-transport | transit | 8 | 64 | 62 → 6 | 2.59 → 1.06 | 0.00 → 0.00 |
-| no-flats | transit | 2 | 56 | 21 → 42 | -2.72 → 1.42 | 7.00 → 0.61 |
-| no-flats | transit | 8 | 64 | 0 → 5 | -2.98 → 0.52 | 4.13 → 1.27 |
-| cautious | balanced | 2 | 56 | 50 → 49 | 2.44 → 4.32 | 0.00 → 0.00 |
-| cautious | balanced | 8 | 64 | 50 → 39 | 2.18 → 4.78 | 0.00 → 0.00 |
-| faceoff | transit | 8 | 64 | 58 → 2 | 2.71 → 1.13 | 0.00 → 0.00 |
-| faceoff | balanced | 8 | 64 | 6 → 34 | 2.44 → 5.18 | 0.00 → 0.00 |
+| no-transport | transit | 2 | 56 | 34 → 21 | 1.35 → -0.17 | 0.00 → 0.00 |
+| no-transport | transit | 8 | 64 | 6 → 0 | 1.06 → -0.29 | 0.00 → 0.00 |
+| no-flats | transit | 2 | 56 | 42 → 25 | 1.42 → 1.26 | 0.61 → 0.00 |
+| no-flats | transit | 8 | 64 | 5 → 0 | 0.52 → 0.55 | 1.27 → 0.00 |
+| cautious | balanced | 2 | 56 | 49 → 42 | 4.32 → -0.83 | 0.00 → 0.00 |
+| cautious | balanced | 8 | 64 | 39 → 12 | 4.78 → -0.46 | 0.00 → 0.00 |
+| faceoff | transit | 8 | 64 | 2 → 0 | 1.13 → -0.32 | 0.00 → 0.00 |
+| faceoff | balanced | 8 | 64 | 34 → 17 | 5.18 → -0.19 | 0.00 → 0.00 |
+
+## Eight-player operating reserves
+
+The same Balanced seats play each field twice per revision. Cautious holds a larger cash buffer and limits the upkeep of new projects. Both rows keep all seven rival strategies unchanged.
+
+| Policy | Starts | Wins | Mean residents | Below 500 | Above 2,500 | Mean credits | Mean shortfall years |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Balanced | 64 | 1 → 11 | 1327 → 3508 | 22 → 0 | 14 → 64 | 22.79 → 270.27 | 26.05 → 0.00 |
+| Cautious | 64 | 39 → 12 | 3265 → 3486 | 0 → 0 | 60 → 62 | 171.05 → 350.63 | 0.00 → 0.00 |
 
 ## All-caretaker controls
 
 | Seats | Matches | Mean score | Mean winner to last gap | Mean direct moves per city per century |
 | --- | --- | --- | --- | --- |
-| 2 | 16 | 74.43 → 69.15 | 0.35 → 0.31 | 29451 → 10686 |
-| 4 | 16 | 75.69 → 69.31 | 0.53 → 1.11 | 29665 → 13874 |
-| 8 | 16 | 76.19 → 69.61 | 0.74 → 1.07 | 30008 → 15648 |
+| 2 | 16 | 69.15 → 69.72 | 0.31 → 0.93 | 10686 → 9303 |
+| 4 | 16 | 69.31 → 69.69 | 1.11 → 1.60 | 13874 → 11577 |
+| 8 | 16 | 69.61 → 69.29 | 1.07 → 3.69 | 15648 → 13276 |
