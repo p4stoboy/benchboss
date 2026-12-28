@@ -58,6 +58,9 @@ residents never appear in the public projection.
 [resolve.ts](src/resolve.ts) mutates a private working copy. It commissions
 projects and clears commitments, calls the annual finance, network, labour,
 service and population passes in order, and checks the region's accounts.
+[staffing.ts](src/staffing.ts) settles outside cover after local hiring.
+The [staffing rules](RULES.md#staffing-shortages) explain gradual capacity
+loss, protected leases and how to read private alerts and annual charges.
 [happiness.ts](src/happiness.ts) scores ten resident needs at each annual
 close. [The scoring rules](RULES.md#score) explain arrivals and age changes.
 [checkpoint.ts](src/checkpoint.ts) keeps persistent roster fields between

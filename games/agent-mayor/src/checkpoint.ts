@@ -1,4 +1,4 @@
-import { type Household, type World, required } from "./model";
+import { type Household, type World, lettable, required } from "./model";
 
 // The host compares the entire game state before and after resolution.
 // Keep the private roster in flat rows between decisions. Annual service,
@@ -9,6 +9,8 @@ interface Census {
     people: number;
     unhoused: number;
     occupied: number;
+    publicVacant: number;
+    marketVacant: number;
     skills: number[];
     children: number;
     retired: number;
@@ -18,10 +20,12 @@ interface Census {
 type HomeRow = [number, number, Household["home"], number, number, number[]];
 export function checkpoint(world: World) {
   const census: Census[] = world.cities.map((city) => {
-    const wards = city.wards.map(() => ({
+    const wards = city.wards.map(lettable).map(({ supported, market }) => ({
       people: 0,
       unhoused: 0,
       occupied: 0,
+      publicVacant: supported,
+      marketVacant: market,
       skills: [0, 0, 0],
       children: 0,
       retired: 0,
@@ -30,7 +34,11 @@ export function checkpoint(world: World) {
     const rows = city.households.map((h): HomeRow => {
       const ward = required(wards[h.ward]);
       if (h.home === "none") ward.unhoused++;
-      else ward.occupied++;
+      else {
+        ward.occupied++;
+        const key = h.home === "market" ? "marketVacant" : "publicVacant";
+        ward[key] = Math.max(0, ward[key] - 1);
+      }
       const members: number[] = [];
       for (const p of h.members) {
         people++;

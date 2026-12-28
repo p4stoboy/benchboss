@@ -12,6 +12,7 @@ import { gameConfig } from "../../tests/config";
 import { respond, speak } from "../sim/mayors";
 import { simulate } from "../sim/run";
 import { strategies, strategy } from "../sim/strategies";
+import { checkpoint, restore } from "../src/checkpoint";
 import { silence } from "../src/council";
 import { required } from "../src/model";
 import { plugin } from "../src/plugin";
@@ -148,6 +149,49 @@ describe("Agent Mayor v1", () => {
     expect(game.observe(altered, other)).toEqual(rival);
     expect(plugin.publicView(altered)).toEqual(plugin.publicView(settled));
   });
+  it("alerts only the owning mayor when multiple crews compete for an empty hiring pool", () => {
+    const initial = planning(session());
+    const world = restore(initial.state);
+    const city = required(world.cities[0]);
+    for (const h of city.households) {
+      if (h.ward === 1) for (const p of h.members) p.skill = 0;
+    }
+    const state = { ...initial.state, ...checkpoint(world) };
+    if (state.phase !== "plan") throw Error("Expected the opening plan");
+    const game = plugin.makeGame();
+    const settled = game.step({
+      ...state,
+      pending: [{ kind: "caretaker" }, { kind: "caretaker" }],
+    });
+    const { privateState, publicState } = game.observe(settled, mayor);
+    if (!("years" in privateState)) throw Error("Missing private receipts");
+    const grid = required(city.assets.find((a) => a.ward === 1 && a.kind === "business_grid"));
+    const first = required(privateState.years[0]);
+    const row = required(first.ledger.staffing.find((g) => g.asset === grid.id));
+    expect(row).toMatchObject({
+      hiringWard: "Works",
+      ward: "Works",
+      reason: "no_skills",
+      hired: 0,
+      eligible: 0,
+    });
+    expect(row.lost.factory).toBeGreaterThan(0);
+    expect(row.contractorCost).toBeGreaterThan(0);
+    expect(privateState.assets.find((a) => a.id === grid.id)?.coveragePct).toBeDefined();
+    const alert = required(
+      privateState.staffingAlerts.find((a) => a.year === first.year && a.hiringWard === "Works"),
+    );
+    expect(alert.assets).toContain(grid.id);
+    expect(alert.assets.length).toBeGreaterThan(1);
+    expect(JSON.stringify(publicState)).not.toMatch(/staffing|coveragePct|contractorCost/);
+    const rival = game.observe(settled, other);
+    const changed = structuredClone(settled);
+    required(changed.receipts.find((r) => r.city === city.id)).ledger.staffing = [];
+    expect(game.observe(changed, mayor)).not.toEqual(game.observe(settled, mayor));
+    expect(game.observe(changed, other)).toEqual(rival);
+    expect(plugin.publicView(changed)).toEqual(plugin.publicView(settled));
+  });
+
   it("charges semantic retries, defaults on exhaustion and times out the other seat exactly once", () => {
     let s = planning(step(session(), { kind: "advanceTime", at: 0 }).session);
     const input = { ...plan, orders: [{ id: "study", topic: "Applied science" }] };

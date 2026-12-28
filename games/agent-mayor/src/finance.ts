@@ -26,6 +26,8 @@ export function ledger(open: number, count: number): Ledger {
     held: 0,
     upkeep: 0,
     operating: 0,
+    contractorCost: 0,
+    staffing: [],
     incomeTax: 0,
     levies: 0,
     propertyTax: 0,

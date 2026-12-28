@@ -108,6 +108,15 @@ function observe(s: CityState, seat: SeatId) {
   if (!city) return structuredClone({ ...base, publicState, privateState: {}, legalTools: [] });
   const { households, assets, debt, location, ...ledger } = city;
   const census = required(s.census[city.id]);
+  const years = s.receipts.filter((r) => r.city === city.id);
+  const staffingAlerts = years.flatMap(({ year, ledger }) =>
+    WARDS.flatMap((hiringWard) => {
+      const assets = (ledger.staffing ?? [])
+        .filter((gap) => gap.hiringWard === hiringWard && gap.missed > 0)
+        .map((gap) => gap.asset);
+      return assets.length > 1 ? [{ year, hiringWard, assets }] : [];
+    }),
+  );
   const wards = city.wards.map((ward) => {
     const summary = required(census.wards[ward.id]);
     return {
@@ -115,7 +124,10 @@ function observe(s: CityState, seat: SeatId) {
       name: WARDS[ward.id],
       ...summary,
       marketRent: marketRent(city, ward),
-      vacant: ward.supported + ward.market - summary.occupied,
+      vacant:
+        summary.publicVacant === undefined
+          ? ward.supported + ward.market - summary.occupied
+          : summary.publicVacant + summary.marketVacant,
     };
   });
   const privateState = {
@@ -144,6 +156,7 @@ function observe(s: CityState, seat: SeatId) {
       slots: a.slots,
       used: a.used,
       staff: a.hires,
+      ...(a.coveragePct === undefined ? {} : { coveragePct: a.coveragePct }),
       posts: a.posts,
       filled: a.filled,
       wage: a.wage,
@@ -154,7 +167,10 @@ function observe(s: CityState, seat: SeatId) {
       infill: a.infill,
     })),
     debt: debt.slice(w.year + 1, w.year + 6),
-    years: s.receipts.filter((r) => r.city === city.id),
+    years,
+    staffingAlerts,
+    staffingGuide:
+      "Check years[].ledger.staffing for exceptions. Multiple employers missing funded hires in one local pool trigger a staffing alert. lost counts capacity before siting, demand and power. contractorCost is already in operating. Raise public pay for pay gaps, train local workers for skill gaps and expand care to free carers.",
     quote: quote(w, city, { kind: "caretaker" }),
     individualTargets: targets(w, city),
     instructions:

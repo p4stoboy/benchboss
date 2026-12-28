@@ -321,8 +321,8 @@ service debt, or pay for annual programmes.
    each use half a credit and five staff per year. Each park or
    cycleway uses 0.1 credit and one worker. Solar uses 0.2 credit and two workers. These facilities lose
    condition when underfunded. Each funded overtime order adds capacity to
-   its selected clinic for that year. Commission usable capacity limited by condition,
-   funding and paid staff hours. Dispatch local backup, generation and grid
+   its selected clinic for that year. Apply the staffing rules below, then
+   limit output by condition and funding. Dispatch local backup, generation and grid
    trade. Prioritise water and sanitation, health and safety, occupied homes,
    education, transport, other services and firms. Vacant homes can reserve
    spare power after trade without running a plant or buying power. Towers
@@ -391,12 +391,93 @@ service debt, or pay for annual programmes.
    of rent stress (10 points) or the share of eligible workers without a
    job (up to 12 points, rounded). Apply a separate 20-point deduction
    for homelessness. Even consecutive moves are allowed. Local rehousing
-   precedes direct moves, then outside entry.
+   precedes direct moves, then outside entry. A funded `welcome` campaign
+   costs one credit a year. It adds four points to its ward's appeal for
+   direct moves and to the quality used to weight outside arrivals (capped
+   at 100). It creates no homes, connections or jobs.
    No migration rate cap applies. Keep the outside population as a number
    starting at 1,000 per mayor. Add 200 per mayor every tenth year including
    year 100. Roll incoming people only after a home is reserved. Direct
    moves retain real household members. Outside departures rejoin the
    pool for the following year.
+
+## Staffing shortages
+
+Each ward starts with eight municipal crews. One operator can maintain
+several linked facilities. For example, the Works business grid connects
+60 shop, 260 factory and 40 office positions. The operator maintains the
+connections. Firms hire their own workers separately.
+
+Each year the referee looks for skilled residents aged 18–64 who can
+work locally and accept the salary. A resident needed at home for care
+is unavailable. A two-ward route hires from the earlier endpoint in
+the order Centre, Works, Heights, Harbour. Starter crews hire before
+expansions. Within each group, higher pay goes first. At equal pay the
+order is utilities, transport, health, education, safety, housing, economy,
+then culture. Asset ID breaks remaining ties.
+
+When a funded shift goes unfilled, the referee automatically spends the
+remaining wage allocation on eligible outside help. The fee uses the
+same budget once per crew. The contractor adds no resident job, wage,
+income tax or commute. A zero budget or a closed site gives zero service.
+Partial funding and physical damage still limit output. Power, access,
+orders and customers can reduce actual use further.
+
+| Facility | What happens when a hire fails |
+| --- | --- |
+| Starter clinic and utility crews, individual road tiles | Emergency crews cover all missing funded hours. The clinic group includes childcare and elder care. Utilities include water, sewers, generation and distribution. |
+| Business grids, public homes, towers, parks, cycleways and new utility facilities | Outside maintenance slows the loss of capacity. Coverage falls and recovers gradually. |
+| Other starter services, new public health, education, safety, transit and library facilities | Substitutes deliver half the missing funded hours for the remaining wage allocation. |
+| Privatised buses, freight yards, research parks, new arts halls and arenas | Only local hires operate them. Harbour freight still needs the local business operator even when a contractor maintains business connections. |
+
+### How maintenance works
+
+`coveragePct` starts at 100. Each year it moves towards the percentage
+of scheduled payroll earned by local staff, rounded down with a floor
+of 50%. It can fall by ten percentage points or recover by twenty per
+year. A closure still runs down coverage. Repairs restore physical
+condition and hiring restores coverage.
+
+With an intact, fully funded Works grid, five years without an operator
+reduce coverage to 90%, 80%, 70%, 60% and 50%. Applying those shares
+to connected positions gives the starter factory room for **234, 208,
+182, 156 and 130 workers** respectively. Full staffing then restores
+coverage to 70%, 90% and 100%. New independent factories have their
+own connections.
+
+Tenants keep their homes within the same ward and housing type up to
+the funded, physically open stock. `protectedPublic` and `protectedMarket`
+count leases above staffed capacity at the start of the year. If those
+tenants leave, the extra units cannot take new tenants or lower rents.
+Only spare staffed units can take new tenants. At closing, `publicVacant`
+and `marketVacant` count unoccupied staffed homes before utility checks.
+Their sum is `vacant`. Damage, retirement or budget cuts can displace
+households, shortest tenures first.
+
+### Reading your staffing report
+
+Check `privateState.staffingAlerts` for years when two or more employers
+in one hiring ward missed funded hires. Open `years[].ledger.staffing` for
+each year's exceptions. `ledger` alone shows the latest year. Rivals see
+neither the alerts nor your accounts.
+
+Each row identifies the operating `asset`, service `ward` and `hiringWard`.
+`scheduled` is the crew requested, `eligible` counts willing applicants
+left when that employer's turn began, `hired` counts local hires and
+`missed` counts unfilled funded positions, including a partial shift.
+`contractorCost` is in cents and already included in operating spend.
+`lost` lists primary capacity lost by facility type before access, power
+and demand. An empty `lost` means the available capacity was preserved.
+
+| Reason | What to check |
+| --- | --- |
+| `no_skills` | No working-age resident has the required skill. Check training and local housing. |
+| `care` | Every skilled worker is needed at home. Check childcare and elder care. |
+| `assigned` | Earlier employers hired everyone available. Check competing projects and hiring wards. |
+| `pay` | Remaining applicants declined the salary. Check `public_pay` and the cost of raising it. |
+| `funding` | The bill was only partly funded or received nothing. Check cash and budget shares. |
+| `closed` | Condition reached zero. Check repairs or renewal. |
+| `recovery` | The local crew is back. Coverage is still catching up. |
 
 ## Shared markets
 
