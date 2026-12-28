@@ -1,6 +1,7 @@
 import { join } from "node:path";
+import { needNames } from "../src/happiness";
 import { CREDIT, required } from "../src/model";
-import { outcomes, weights } from "../src/population";
+import { outcomes } from "../src/population";
 import { read } from "./compare";
 import { verify } from "./report";
 import {
@@ -68,8 +69,6 @@ function matched([a, b, c, d]: Arms, schedule: Schedule): Arms {
 
 const mobility = outcomes.indexOf("Mobility");
 const finances = outcomes.indexOf("Finances");
-const points = (r: Game[number], i: number) =>
-  (required(r.ratings[i]) * required(weights[i])) / 100;
 
 function summary(games: Game[], name: Strategy) {
   let starts = 0;
@@ -77,15 +76,15 @@ function summary(games: Game[], name: Strategy) {
   let share = 0;
   let margin = 0;
   let score = 0;
-  let mobilityPoints = 0;
-  let financePoints = 0;
+  let mobilityRating = 0;
+  let financeRating = 0;
   for (const game of games) {
     const city = game.find((r) => r.strategy === name);
     if (!city) continue;
     starts++;
     score += city.score;
-    mobilityPoints += points(city, mobility);
-    financePoints += points(city, finances);
+    mobilityRating += required(city.ratings[mobility]);
+    financeRating += required(city.ratings[finances]);
     if (city.rank === 1) wins++;
     const rivals = game.filter((r) => r !== city);
     const beaten = rivals.filter((r) => r.score < city.score).length;
@@ -99,8 +98,8 @@ function summary(games: Game[], name: Strategy) {
     share: (100 * share) / starts,
     margin: margin / starts,
     score: score / starts,
-    mobility: mobilityPoints / starts,
-    finances: financePoints / starts,
+    mobility: mobilityRating / starts,
+    finances: financeRating / starts,
   };
 }
 
@@ -167,18 +166,18 @@ function transitMargins(a: Game[], d: Game[]) {
         String(pairs.filter(({ transit, rival }) => transit.score > rival.score).length),
         String(pairs.filter(({ transit, rival }) => transit.score === rival.score).length),
         mean((r) => r.score),
-        ...outcomes.map((_, i) => mean((r) => points(r, i))),
+        ...needNames.map((name) => mean((r) => r.happinessPoints[name] / 100)),
       ];
     }),
   );
   return [
     "## Transit against Balanced and Services",
     "",
-    "Only matches containing both mayors count, across all field sizes. Each outcome contributes its weighted mean difference in score points. Positive values favour Transit. The outcomes sum to the margin before rounding.",
+    "Only matches containing both mayors count, across all field sizes. Each row shows the year-100 score difference for one resident need. Positive values favour Transit. The ten contributions sum to the margin before rounding.",
     "",
     "| Transit minus rival | Balanced A | Balanced D | Services A | Services D |",
     "| --- | ---: | ---: | ---: | ---: |",
-    ...["Shared starts", "Transit ahead", "Ties", "Mean margin", ...outcomes].map(
+    ...["Shared starts", "Transit ahead", "Ties", "Mean margin", ...needNames].map(
       (label, i) => `| ${label} | ${columns.map((column) => required(column[i])).join(" | ")} |`,
     ),
   ].join("\n");
@@ -230,9 +229,9 @@ function controls(arms: Arms, original: Game[], current: Game[], load: Load) {
     "",
     "### Removing specific orders from A",
     "",
-    "Omissions remove orders after planning, leaving the slot unused for that turn. All mayors can adapt later. Positive changes favour omitting those orders. Mobility and finances show contributions to the mean score in points.",
+    "Omissions remove orders after planning, leaving the slot unused for that turn. All mayors can adapt later. Positive changes favour omitting those orders. Mobility and finances show changes in service and budget ratings in percentage points.",
     "",
-    "| Policy | Orders removed | Wins | Opponents beaten | Δ score | Δ mobility | Δ finances |",
+    "| Policy | Orders removed | Wins | Opponents beaten | Δ score | Δ mobility (pp) | Δ finances (pp) |",
     "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
   ];
   for (const [name, { policy, ids }] of Object.entries(omissions)) {
@@ -281,7 +280,7 @@ function transportChecks(
     "",
     "Only Transit omits the transport orders. Its starter network stays in place. Each row compares the full plan with the omission under the same rules and scripts.",
     "",
-    "| Arm | Wins | Mean score | Δ score | Δ mobility | Δ finances |",
+    "| Arm | Wins | Mean score | Δ score | Δ mobility (pp) | Δ finances (pp) |",
     "| --- | ---: | ---: | ---: | ---: | ---: |",
   ];
   function omission(label: string, baseline: Game[], controls: Game[]) {

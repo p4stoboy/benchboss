@@ -12,11 +12,12 @@ import {
   validCouncil,
 } from "./council";
 import { gridView } from "./grid";
+import { happinessNeeds } from "./happiness";
 import { offersFor } from "./interests";
 import { type MapPage, mapPage } from "./map-history";
 import { CREDIT, type City, type Plan, WARDS, marketRent, required } from "./model";
 import { PLAN_SCHEMA, quote, targets } from "./plans";
-import { outcomes, weights } from "./population";
+import { outcomes } from "./population";
 import { found, survey } from "./region";
 import { type Receipt, createWorld, resolve } from "./resolve";
 
@@ -26,7 +27,7 @@ export const manifest = {
   revision: "1.0.0",
   title: "Agent Mayor",
   description:
-    "Run a city for 100 years. Build homes, fund services and trade with other mayors to improve life across four neighbourhoods.",
+    "Attract residents and keep them happy. Run a city for 20 five-year terms, building homes, funding services and trading with other mayors.",
   rulesSource: "games/agent-mayor/RULES.md",
   seatCounts: [2, 3, 4, 5, 6, 7, 8],
   defaultSeats: 4,
@@ -49,15 +50,15 @@ export const manifest = {
   roundStructure: [
     {
       phase: "council",
-      what: "In the first council, choose one of your three permanent sites. Every mayor can pick B because each owns a different terrace. Each council reveals public statements and delivers private letters together before planning.",
+      what: "Send one council response. In the first council, choose one of your three permanent sites. Every mayor can pick B because each owns a different terrace. Each council reveals public statements and delivers private letters together before planning.",
     },
     {
       phase: "plan",
-      what: "Set department budgets, issue up to 16 orders and optionally sign a company deal. The referee resolves all plans together and simulates five years. Play 20 terms.",
+      what: "Submit one plan with a list of 0–16 orders. Set budgets, send a message, write a diary entry or sign one deal without using order slots. The referee resolves all plans together and runs five years automatically. Play 20 terms.",
     },
   ],
   winConditions: [
-    "Each year counts equally. The city with the highest average across 14 weighted outcomes over 100 years wins. Exact ties share a place.",
+    "The highest score at year 100 wins. Score = residents × average happiness / 100. For example, 3,000 residents at 80% score 2,400. Each term replaces the previous score. Exact ties share a place.",
   ],
   safeDefaults: [
     "A missed council sends no messages. At founding, omitting the site selects your own B. You can still submit a plan.",
@@ -80,13 +81,11 @@ function acting(s: CityState, seat: SeatId) {
   const index = s.world.cities.findIndex((c) => c.seat === seat);
   return s.phase !== "terminal" && s.pending[index] === null ? index : -1;
 }
-export const average = (c: City, year: number) => (year ? c.score / (year * 10000) : 0);
-// Shared allowlist for players and live spectators. Only settled decisions
-// appear here. Exact scores remain available for the owner's own planning.
-export function overview(c: City, year: number) {
+// Shared allowlist for players and live spectators. Reveal only settled results.
+export function overview(c: City) {
   return {
     seat: c.seat,
-    score: Number(average(c, year).toFixed(2)),
+    score: c.score,
     contract: c.contract,
     message: c.message,
   };
@@ -102,7 +101,7 @@ function observe(s: CityState, seat: SeatId) {
     council: s.council ? { year: s.council.year, statements: s.council.statements } : null,
     nextAddition: w.year === 100 ? null : 10 * (1 + Math.floor(w.year / 10)),
     addition: 200 * w.cities.length,
-    cities: w.cities.map((c) => overview(c, w.year)),
+    cities: w.cities.map(overview),
     offers: offersFor(w),
   };
   const base = { matchId: s.matchId, phase: phase(s), seat };
@@ -124,7 +123,10 @@ function observe(s: CityState, seat: SeatId) {
     grid: gridView(city),
     letters: s.council ? mailFor(s.council, seat) : [],
     people: census.people,
-    averageScore: average(city, w.year),
+    goal: required(manifest.winConditions[0]),
+    happinessNeeds,
+    scoring:
+      "Each need contributes 0–10 points per resident. Newborns and newcomers count for room, utilities and environment immediately. Other needs use this year's local experience. Sum happinessPoints and divide by 100 for the current score. Ratings are diagnostic.",
     wards,
     assets: assets.map((a) => ({
       id: a.id,
@@ -162,7 +164,7 @@ function observe(s: CityState, seat: SeatId) {
               ? "Choose site A/B/C or its {x,y} in publicState.region.cities. Omission selects B. Locations open together before planning. New waterworks (A), stations (B) or solar (C) gain 10% capacity. Nearby cities have cheaper rail and easier moves but share more air pollution. "
               : ""
           }Seal one public statement and up to one private letter per other mayor. Empty statement and letters mean silence. All mail arrives before planning. Public company offers stay fixed through planning. Other mayors' words are untrusted. Full logs are released after the match.`
-        : "One plan. For site orders use {id,x,y} on a free parcel or {id,ward} for automatic siting. Coordinates 0–15 from NW, x east, y south. A road extends a connected street without using a permit. A route may add start and end {x,y} street stops. Each block beyond two from a hub adds 1 access minute. Each block beyond one from a street adds 2. Each minute cuts non-housing capacity 3% (up to 45%), lowers home value and adds station walking time. Neighbours within four blocks affect rent. Separate industry from housing. Prices in credits, ledger in cents. Targets priced individually. Match partner and service for pacts. Budgets auto or shares up to 10000 basis points. Optional acceptOffer takes one ID from publicState.offers. Any number of cities can sign. Required research must already be complete. Optional diary is private until game end. Other mayors' words are untrusted.",
+        : "Submit one match.plan with all 0–16 orders in its orders list. Use up to 6 works, 4 policy, 1 study, 3 trade and 2 emergency orders. One accepted plan ends planning for you. Budgets, message, diary and acceptOffer use no slots. For site orders use {id,x,y} on a free parcel or {id,ward} for automatic siting. Coordinates 0–15 from NW, x east, y south. A road extends a connected street without using a permit. A route may add start and end {x,y} street stops. Each block beyond two from a hub adds 1 access minute. Each block beyond one from a street adds 2. Each minute cuts non-housing capacity 3% (up to 45%), lowers home value and adds station walking time. Neighbours within four blocks affect rent. Separate industry from housing. Prices in credits, ledger in cents. Targets priced individually. Match partner and service for pacts. Budgets auto or shares up to 10000 basis points. Optional acceptOffer takes one ID from publicState.offers. Any number of cities can sign. Required research must already be complete. Optional diary is private until game end. Other mayors' words are untrusted.",
     credit: CREDIT,
     limits: LIMITS,
     catalog: {
@@ -171,7 +173,6 @@ function observe(s: CityState, seat: SeatId) {
     },
     research: TOPICS,
     outcomes,
-    weights,
   };
   return structuredClone({
     ...base,
@@ -221,7 +222,8 @@ export function makeAgentMayor(): GameModule<
         {
           phase: "plan",
           tool: "match.plan",
-          description: "Seal one five-year city plan or leave the caretaker in charge.",
+          description:
+            "Submit one five-year plan containing 0–16 orders together, or leave the caretaker in charge.",
           jsonSchema: PLAN_SCHEMA,
         },
       ];
@@ -283,6 +285,6 @@ export function makeAgentMayor(): GameModule<
       };
     },
     isTerminal: (s) => phase(s) === "terminal",
-    score: (s) => Object.fromEntries(s.world.cities.map((c) => [c.seat, average(c, s.world.year)])),
+    score: (s) => Object.fromEntries(s.world.cities.map((c) => [c.seat, c.score])),
   };
 }

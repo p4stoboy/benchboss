@@ -4,6 +4,7 @@ import { civic, emptyCivic } from "./civic";
 import { closeAccounts, fund, ledger } from "./finance";
 import { PERMITS, hub } from "./geometry";
 import { placeOrders, point } from "./grid";
+import { type HappinessPoints, emptyPoints } from "./happiness";
 import { asset, dispatch, exposure, initialAssets, staff } from "./infrastructure";
 import { acceptedOffer, applyContract, settleContract } from "./interests";
 import {
@@ -82,8 +83,9 @@ export function createWorld(seats: SeatId[], seed: string): World {
       baseline: 0,
       initialJobs: 0,
       score: 0,
+      averageHappiness: null,
+      happinessPoints: emptyPoints(),
       ratings: Array(14).fill(0),
-      totals: Array(14).fill(0),
     }),
   );
   const world = {
@@ -277,7 +279,9 @@ export interface Receipt {
   people: number;
   pool: number;
   cash: number;
-  raw: number;
+  score: number;
+  averageHappiness: number;
+  happinessPoints: HappinessPoints;
   ratings: number[];
   ledger: Ledger;
   escrow: number;
@@ -326,7 +330,9 @@ function annual(world: World): Receipt[] {
       people,
       pool: world.pool,
       cash: c.cash,
-      raw: c.score,
+      score: c.score,
+      averageHappiness: required(c.averageHappiness ?? undefined),
+      happinessPoints: c.happinessPoints,
       ratings: [...c.ratings],
       ledger: l,
       escrow:

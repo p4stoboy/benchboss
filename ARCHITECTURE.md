@@ -266,6 +266,8 @@ States and semantics:
   source, so standalone installs resolve them without workspace hoisting.
 - `games/agent-mayor/src/{game,plugin,plans,catalog}.ts`: v1 simultaneous plans,
   deterministic quotation, aggregate observations and public score tables.
+  `src/happiness.ts` captures each resident's experience before ageing
+  and measures the closing roster after migration in `src/population.ts`.
   `src/council.ts` delivers sealed council statements and letters before planning.
   `src/region.ts` seeds an independent 65×65 survey, assigns the mayor's
   chosen location and measures journeys between sites. `src/geometry.ts`
@@ -356,21 +358,38 @@ States and semantics:
   the `council` phase collects one sealed `match.council` per mayor. A statement
   (0–320 code points) goes public and letters (one per other seat, 1–320 each)
   go to their recipients together before `plan`. Silence is the default.
-  One sealed `match.plan` per mayor carries orders, budgets, a public message
+  One sealed `match.plan` per mayor carries a list of 0–16 orders (up to
+  six works, four policy, one study, three trade and two emergency), budgets,
+  a public message
   (0–160), optional private diary entry (1–1000) and optional current offer ID.
-  All orders settle together. Dated diary entries persist for their author.
+  Only entries in `orders` consume slots. One accepted submission closes
+  that phase for the mayor. The referee settles orders together. Dated
+  diary entries persist for their author.
   Only participants see direct mail live. Full logs are disclosed after terminal.
   Timeouts and exhausted retries use silence or caretaker. The manifest
   describes each fallback independently. Caretaker lasts one term. Taxes,
   pay, zoning, budgets, existing works and obligations continue without new
   orders, contracts or diary entries. Time-limited programmes can expire. Each plan
-  settles five years and clears commitments. After 20 plans `terminal` ranks
-  exact weighted totals over 100 years, sharing equal places. Resident records
-  and future randomness stay outside live views.
-- During play, rival city entries show only seat, mean score rounded
-  to two decimals, last public message and last signed company contract.
-  Live spectator tables use the same limits. The acting mayor sees their
-  full city aggregates, `people` and exact `averageScore`. A station
+  settles five years and clears commitments. Resident records and future
+  randomness stay outside live views.
+- `score` is closing population × average happiness / 100. Initially zero
+  with `averageHappiness: null`, then replaced at each annual close. A city
+  with no residents scores zero with 0% happiness. Only the year-100 score
+  decides placement, with equal scores sharing a place. Each term publishes
+  its closing value. There is no running total.
+- `happinessPoints` holds ten integer totals, each worth up to ten points
+  per resident. Room (four places per home), utilities and environment use
+  closing conditions. Affordable rent, essentials, healthcare, safety,
+  mobility, recreation and age-specific care, school or work use the
+  resident's experience in that city before ageing. Partial pay and
+  environment points round to the nearest integer. A newborn or newcomer
+  earns only the first three until next year. People who left or died
+  contribute nothing. Each resident's points count once. Divide the total
+  by residents for average happiness and by 100 for the exact score.
+- During play, rival city entries show only seat, current score, last
+  public message and last signed company contract. Live spectator tables
+  use the same limits. The acting mayor sees `people`, `averageHappiness`,
+  `happinessPoints`, five annual receipts and 14 diagnostic ratings. A station
   requirement can still narrow individually available rail partners.
   Rail investment in `sim/strategies.ts` can respond to a partner's
   last public message. The terminal spectator view and released log

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
+import { needNames } from "../src/happiness";
 import { CREDIT, required } from "../src/model";
-import { weights } from "../src/population";
 import { controls, fixtures, type simulate } from "./run";
 import { strategies } from "./strategies";
 
@@ -31,12 +31,15 @@ export function verify(game: Game) {
       throw Error("City count mismatch");
     balance += r.directNet;
     outside += r.outsideNet;
-    const score = weights.reduce(
-      (sum, w, i) => sum + w * Math.round(required(r.ratings[i]) * 10000),
-      0,
-    );
+    const people = population(r);
+    const needs = needNames.map((name) => r.happinessPoints?.[name]);
+    if (needs.some((n) => !Number.isSafeInteger(n) || n < 0 || n > 10 * people))
+      throw Error("Invalid happiness points");
+    const total = needs.reduce((sum, n) => sum + n, 0);
     if (
-      score !== Math.round(r.score * 1000000) ||
+      r.score !== total / 100 ||
+      r.averageHappiness !== (people ? total / people : 0) ||
+      r.snapshots.at(-1)?.[4] !== r.score ||
       r.rank !== 1 + game.filter((x) => x.score > r.score).length
     )
       throw Error("Score or rank mismatch");
@@ -104,7 +107,7 @@ export function report(matches: Game[], rounds: number) {
   const text = [
     "# Agent Mayor simulation results",
     "",
-    `${matches.length} matches · ${all.length} city histories · 100 years each. All population totals, weighted outcomes and placements reconciled.`,
+    `${matches.length} matches · ${all.length} city histories · 100 years each. All populations, year-100 happiness scores and placements reconciled.`,
     "",
     "See [the experiment](BALANCE.md) for strategy definitions, limitations and interpretation.",
     "",
