@@ -11,8 +11,8 @@ import {
   step,
 } from "@benchboss/referee";
 import type { Observation } from "@benchboss/schemas";
-import { SPY_PHASE_TOOLS, currentPhase, isReady, makeSpyGame, spySafeDefault } from "../src/index";
 import type { SpyState } from "../src/index";
+import { SPY_PHASE_TOOLS, currentPhase, isReady, makeSpyGame } from "../src/index";
 import { plugin } from "../src/plugin";
 import { baseConfig } from "./helpers";
 
@@ -66,6 +66,7 @@ describe("spy MatchServer integration", () => {
     const token = seat0;
     // briefing -> intel -> comms via submit_phase_end from all seats twice.
     for (const phase of ["briefing", "intel"]) {
+      expect(currentPhase(sessionState(server.get()))).toBe(phase);
       for (const s of seats) {
         const tk = s;
         server.advance({ kind: "callTool", seat: tk, tool: "match.submit_phase_end", input: {} });
@@ -105,6 +106,7 @@ describe("spy MatchServer integration", () => {
     if (seat0 === undefined || seat1 === undefined || seat2 === undefined)
       throw new Error("seats 0/1/2 must exist");
     for (const phase of ["briefing", "intel"]) {
+      expect(currentPhase(sessionState(server.get()))).toBe(phase);
       for (const s of seats)
         server.advance({ kind: "callTool", seat: s, tool: "match.submit_phase_end", input: {} });
     }
@@ -150,6 +152,7 @@ describe("spy MatchServer integration", () => {
     const seats = sessionState(server.get()).seats;
     // drive to proposal phase.
     for (const phase of ["briefing", "intel", "comms"]) {
+      expect(currentPhase(sessionState(server.get()))).toBe(phase);
       for (const s of seats)
         server.advance({ kind: "callTool", seat: s, tool: "match.submit_phase_end", input: {} });
     }
@@ -192,6 +195,7 @@ describe("spy MatchServer integration", () => {
     const seats = sessionState(server.get()).seats;
     // drive to proposal phase.
     for (const phase of ["briefing", "intel", "comms"]) {
+      expect(currentPhase(sessionState(server.get()))).toBe(phase);
       for (const s of seats)
         server.advance({ kind: "callTool", seat: s, tool: "match.submit_phase_end", input: {} });
     }
@@ -211,6 +215,7 @@ describe("spy MatchServer integration", () => {
     const seats = sessionState(server.get()).seats;
     // Drive briefing -> intel -> comms -> proposal (first entry).
     for (const phase of ["briefing", "intel", "comms"]) {
+      expect(currentPhase(sessionState(server.get()))).toBe(phase);
       for (const s of seats)
         server.advance({ kind: "callTool", seat: s, tool: "match.submit_phase_end", input: {} });
     }

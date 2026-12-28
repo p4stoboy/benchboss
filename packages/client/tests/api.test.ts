@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createBenchBossClient, createHttpTransport, readJsonResponse } from "../src/api";
 import { capabilities, submitted } from "./fixtures/envelopes";
+
 describe("transport-neutral client", () => {
   test("an interrupted empty JSON body is a failed response", async () => {
     await expect(readJsonResponse(new Response(""))).rejects.toThrow();

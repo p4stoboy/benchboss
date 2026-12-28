@@ -104,7 +104,9 @@ describe("foldFrames", () => {
         frames.push({ seq: i, view: delta(folded, next) });
         folded = next;
       });
-      views.forEach((expected, i) => expect(foldFrames(frames, i + 1)).toEqual(expected));
+      views.forEach((expected, i) => {
+        expect(foldFrames(frames, i + 1)).toEqual(expected);
+      });
       const later = frames.slice(1);
       later.forEach((frame, i) => {
         const before = views[i] as SpectatorView;

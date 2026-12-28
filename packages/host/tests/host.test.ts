@@ -9,6 +9,7 @@ import {
   createRegistry,
   startLocalServer,
 } from "../src/index";
+
 const timing = {
   playerTotalMs: null,
   decisionLimitMs: 1000,

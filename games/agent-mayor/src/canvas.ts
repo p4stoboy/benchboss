@@ -4,17 +4,17 @@ import { drawRegion } from "./draw-region";
 import type { Point } from "./geometry";
 import { readCity, readRegion } from "./map-reader";
 
+export { type Perspective, cellAt } from "./draw-city";
 export { markerAt } from "./draw-region";
-export { cellAt, type Perspective } from "./draw-city";
+export { PERMITS, type Point, SIZE, hub, street, tile, wardAt } from "./geometry";
 export {
+  type CityMap,
+  type GridAsset,
+  type RegionMap,
+  type WardInfo,
   readCity,
   readRegion,
-  type GridAsset,
-  type WardInfo,
-  type CityMap,
-  type RegionMap,
 } from "./map-reader";
-export { type Point, SIZE, PERMITS, wardAt, street, tile, hub } from "./geometry";
 export interface MapSelection {
   layer?: "region" | Perspective;
   city?: number;

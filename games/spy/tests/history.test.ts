@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { mkSeatId } from "@benchboss/core";
 import {
-  type MatchHistory,
   type MatchRecord,
   addRecord,
   computeBonusAwards,

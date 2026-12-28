@@ -1,4 +1,5 @@
 import { sourceFiles } from "./boundaries";
+
 const configs = sourceFiles(".").filter((path) => path.endsWith("/tsconfig.json"));
 for (const config of configs) {
   const result = Bun.spawnSync(

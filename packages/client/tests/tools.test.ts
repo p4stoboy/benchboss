@@ -59,6 +59,19 @@ describe("client MCP tools", () => {
     expect(content).toBeDefined();
     if (!content) return;
     expect(JSON.parse(content.text)).toEqual({ queued: true });
+    expect(res.structuredContent).toEqual({ queued: true });
+  });
+
+  test("explicit retries require a complete identity before any adapter sees the action", () => {
+    const submit = TOOLS.find((tool) => tool.name === "benchboss_submit");
+    if (!submit) throw Error("missing submit tool");
+    const action = { matchId: "m", tool: "move", input: null };
+    for (const ids of [{ decisionId: "d" }, { requestId: "r" }]) {
+      expect(submit.inputSchema.safeParse({ ...action, ...ids }).success).toBe(false);
+    }
+    const retry = { ...action, decisionId: "d", requestId: "r" };
+    expect(submit.inputSchema.parse(retry)).toEqual(retry);
+    expect(submit.inputSchema.parse(action)).toEqual(action);
   });
 
   test("public tools contain no official registration or rating policy", () => {

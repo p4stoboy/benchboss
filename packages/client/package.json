@@ -18,17 +18,17 @@
   },
   "files": ["dist", "LICENSE", "README.md"],
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "scripts": {
-    "build": "bun build ./src/main.ts --target=node --outfile=dist/main.js --banner=\"#!/usr/bin/env node\" --external @modelcontextprotocol/sdk --external zod && bun build ./src/index.ts --target=node --outfile=dist/index.js --external @modelcontextprotocol/sdk --external zod && bun build ./src/metadata.ts --target=browser --outfile=dist/metadata.js --external zod && bun build-types.ts"
+    "build": "bun build ./src/main.ts --target=node --outfile=dist/main.js --banner=\"#!/usr/bin/env node\" --external @modelcontextprotocol/server --external zod && bun build ./src/index.ts --target=node --outfile=dist/index.js --external @modelcontextprotocol/server --external zod && bun build ./src/metadata.ts --target=browser --outfile=dist/metadata.js --external zod && bun build-types.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "zod": "^3.23"
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@benchboss/schemas": "workspace:*",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@benchboss/protocol": "workspace:*"
   },
   "license": "MIT",

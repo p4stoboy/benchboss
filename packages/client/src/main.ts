@@ -1,4 +1,4 @@
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { createBenchBossClient, createHttpTransport } from "./api";
 import { createMcpServer } from "./mcp";
 
@@ -8,4 +8,4 @@ if (!baseUrl)
     "BENCHBOSS_URL is required. Hosts provide their own authentication transport or MCP adapter.",
   );
 const client = createBenchBossClient({ transport: createHttpTransport({ baseUrl }) });
-await createMcpServer(client).connect(new StdioServerTransport());
+serveStdio(() => createMcpServer(client));

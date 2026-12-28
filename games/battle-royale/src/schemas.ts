@@ -1,8 +1,8 @@
-import { toInputSchema } from "@benchboss/schemas";
+import { nonNegativeIntegerInput, toInputSchema } from "@benchboss/schemas";
 import { z } from "zod";
 import { CLASS_IDS, TEAM_SIZE } from "./classes";
 
-const point = z.object({ x: z.number().int().min(0), y: z.number().int().min(0) }).strict();
+const point = z.object({ x: nonNegativeIntegerInput, y: nonNegativeIntegerInput }).strict();
 const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("attack"), target: z.string() }).strict(),
   z

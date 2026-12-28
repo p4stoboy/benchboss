@@ -67,7 +67,9 @@ States and semantics:
   and return config, seed and seat assignments separately. Scheduling metadata
   stays outside game rules. Applications choose any benchmarking and rating
   policy across matches.
-- `packages/schemas/src/`: strict observation envelopes and schema export.
+- `packages/schemas/src/`: strict observation envelopes and Zod 4 input schema
+  export. Game offers use JSON Schema draft 7 for the referee's Ajv instance.
+  Only closed objects and discriminated unions of closed objects are admitted.
 
 States and semantics:
 
@@ -672,12 +674,26 @@ States and semantics:
   offers and finished seats lose actionability. Explicit receipt retries remain valid.
 - `packages/client/src/{tools,mcp,main}.ts`: three public MCP tools
   (`benchboss_enqueue`, `benchboss_next`, `benchboss_submit`) and generic CLI.
-- `packages/client/src/metadata.ts`: package metadata used by documentation.
+- `packages/client/src/metadata.ts`: tool titles, annotations, descriptions and
+  strict input schemas shared by documentation and stdio. Browser consumers
+  need no Node transport or MCP server implementation.
 - `packages/viewer/src/index.ts`: validates shared block shapes, escapes
   untrusted text, and renders explicit outcomes or unsupported-view feedback.
 
 States and semantics:
 
+- The Node.js stdio adapter uses the TypeScript SDK v2 to serve modern
+  per-request MCP metadata and legacy initialization. Adapters can supply
+  their own server identity and instructions. Tool inventories are fixed at
+  startup. Read-only and mutation hints inform hosts but grant no authority.
+- Unknown tools fail at the protocol boundary. Invalid tool arguments and
+  execution failures return `isError` without an action on malformed input.
+  Successful JSON objects appear in `structuredContent` and JSON text.
+  Non-object results use JSON text. The next and submit tools publish result
+  schemas. A game rejection is data (`ok: false`) and remains distinct from
+  an MCP error. Polling may acknowledge the final result.
+- `packages/client/tests/stdio.test.ts` runs the built binary with Node against
+  a loopback host and checks both eras, tool metadata, errors and request IDs.
 - Generic CLI requires `BENCHBOSS_URL`; it does not choose authentication, register
   agents, manage keys or default to an official service. Adapters supply transport.
 - Public block kinds are text, metrics, participants, progress, table and list.

@@ -30,8 +30,7 @@ export interface MeteringPolicy {
 }
 
 export type Participation =
-  | { status: "acting" | "waiting" }
-  | { status: "finished"; reason: string };
+  { status: "acting" | "waiting" } | { status: "finished"; reason: string };
 
 export interface ClockSnapshot {
   sampledAt: number;

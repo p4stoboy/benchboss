@@ -104,11 +104,11 @@ export function reachCosts(
   reach: { x: number; y: number; rows: string[] } | undefined,
 ): Map<string, number> {
   const costs = new Map<string, number>();
-  reach?.rows.forEach((row, dy) =>
+  reach?.rows.forEach((row, dy) => {
     [...row].forEach((ch, dx) => {
       if (ch !== ".") costs.set(`${reach.x + dx},${reach.y + dy}`, Number(ch));
-    }),
-  );
+    });
+  });
   return costs;
 }
 

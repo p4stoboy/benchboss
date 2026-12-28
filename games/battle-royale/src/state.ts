@@ -1,5 +1,5 @@
 import type { SeatId } from "@benchboss/core";
-import { ABILITIES, CLASSES } from "./classes";
+import { CLASSES } from "./classes";
 import { attackBlocker } from "./combat";
 import { type GameMap, chebyshev, inBounds, key } from "./map";
 import { type Reach, reachableTiles } from "./path";

@@ -1,7 +1,7 @@
-export type { FoundingSite, Region, SiteChoice, Point, SiteCode } from "./region";
-export type { Council } from "./council";
-export type { Offer } from "./interests";
 export type { CivicStats } from "./civic";
-export { makeAgentMayor, type CityState } from "./game";
+export type { Council } from "./council";
+export { type CityState, makeAgentMayor } from "./game";
+export type { Offer } from "./interests";
+export type { Order, Plan } from "./model";
 export { plugin } from "./plugin";
-export type { Plan, Order } from "./model";
+export type { FoundingSite, Point, Region, SiteChoice, SiteCode } from "./region";

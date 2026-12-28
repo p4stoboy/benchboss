@@ -7,6 +7,7 @@ import { found } from "../src/region";
 import { type Receipt, createWorld, resolve } from "../src/resolve";
 import { respond, speak } from "./mayors";
 import { type PolicySet, type Strategy, strategies, strategy } from "./strategies";
+
 type Variant = "baseline" | "no-transport" | "no-flats" | "cautious" | "mirror" | "faceoff";
 interface Fixture {
   variant?: Variant;

@@ -21,12 +21,7 @@ export * from "./validation";
 import type { ClockSnapshot, GameRevision, ResourceBalances, ResultCause } from "./contracts";
 
 export type JsonValue =
-  | null
-  | boolean
-  | number
-  | string
-  | JsonValue[]
-  | { [key: string]: JsonValue };
+  null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 export type JsonSchema = Record<string, unknown>;
 
 export interface GameManifestBase {

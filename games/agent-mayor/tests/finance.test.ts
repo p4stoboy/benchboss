@@ -6,6 +6,7 @@ import { CREDIT, type Order, type Plan, type World, draw, required } from "../sr
 import { quote } from "../src/plans";
 import { createWorld, resolve } from "../src/resolve";
 import { LOCAL_FARE, book, copyRoutes, journey, routes } from "../src/transport";
+
 const start = () => createWorld([mkSeatId(0), mkSeatId(1)], "accounts");
 function settle(w: World, left: Order[], right: Order[] = []) {
   const plans = w.cities.map((city, i): Plan => {

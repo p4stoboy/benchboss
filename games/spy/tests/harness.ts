@@ -1,3 +1,4 @@
+import type { LegalActionSpec, Rng } from "@benchboss/core";
 import {
   type MatchConfig,
   type RatingTableRow,
@@ -8,7 +9,6 @@ import {
   parseJsonl,
   scheduleTournament,
 } from "@benchboss/core";
-import type { LegalActionSpec, Rng } from "@benchboss/core";
 import {
   type Command,
   type MatchHandle,
@@ -23,7 +23,7 @@ import {
 import type { Observation } from "@benchboss/schemas";
 import { gameConfig } from "../../tests/config";
 import { SPY_GAME_ID, makeSpyGame } from "../src/game";
-import { SPY_PHASE_TOOLS, currentPhase, isReady, spySafeDefault } from "../src/phases";
+import { SPY_PHASE_TOOLS, currentPhase, isReady } from "../src/phases";
 import { plugin } from "../src/plugin";
 import { spySenseResolvers } from "../src/sensing";
 import type { SpyState } from "../src/types";

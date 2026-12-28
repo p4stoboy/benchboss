@@ -34,6 +34,7 @@ describe("observation schema and protocol agreement", () => {
   it("rejects malformed or prototype resource keys before a parser can strip them", () => {
     for (const resources of [
       JSON.parse('{"__proto__":1}'),
+      JSON.parse('{"fuel":3,"__proto__":0}'),
       { constructor: 1 },
       { messages: Number.NaN },
       { messages: -1 },

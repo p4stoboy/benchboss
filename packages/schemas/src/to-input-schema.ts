@@ -1,29 +1,37 @@
-import type { z } from "zod";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 
-type ZodObjectDef = { unknownKeys?: string };
-type ZodDiscriminatedUnionDef = { options: z.ZodTypeAny[] };
+// These game inputs have no schema ceiling. Zod 4's int() adds a safe-integer
+// bound, which would change whether out-of-board coordinates consume a retry.
+export const nonNegativeIntegerInput = z
+  .number()
+  .min(0)
+  .refine(Number.isInteger)
+  .meta({ type: "integer" });
 
-// zod-to-json-schema@3.23 emits additionalProperties:false for all objects, so we check the Zod schema's strictness directly rather than the emitted JSON.
-function isStrictObject(schema: z.ZodTypeAny): boolean {
-  const def = schema._def as ZodObjectDef;
-  return def.unknownKeys === "strict";
+function isClosed(schema: unknown): boolean {
+  return schema instanceof z.ZodObject && schema.def.catchall instanceof z.ZodNever;
 }
 
-function isStrictDiscriminatedUnion(schema: z.ZodTypeAny): boolean {
-  if (schema._def.typeName !== "ZodDiscriminatedUnion") return false;
-  const def = schema._def as ZodDiscriminatedUnionDef;
-  return def.options.every((opt) => isStrictObject(opt));
-}
-
-export function toInputSchema(schema: z.ZodTypeAny): Record<string, unknown> {
-  if (!isStrictObject(schema) && !isStrictDiscriminatedUnion(schema)) {
-    throw new Error(
-      "toInputSchema requires a Zod .strict() schema (additionalProperties:false); schema is not strict",
-    );
+export function toInputSchema(schema: z.ZodType): Record<string, unknown> {
+  if (
+    !isClosed(schema) &&
+    !(schema instanceof z.ZodDiscriminatedUnion && schema.options.every(isClosed))
+  ) {
+    throw Error("toInputSchema requires closed object inputs; schema is not strict");
   }
-  return zodToJsonSchema(schema, {
-    target: "jsonSchema7",
-    $refStrategy: "none",
-  }) as Record<string, unknown>;
+  const json = z.toJSONSchema(schema, {
+    target: "draft-07",
+    io: "input",
+    override({ zodSchema, jsonSchema }) {
+      // A discriminator makes the branches disjoint. Retain the protocol's
+      // anyOf representation, including nested actions and recorded offers.
+      if (zodSchema instanceof z.ZodDiscriminatedUnion && jsonSchema.oneOf) {
+        jsonSchema.anyOf = jsonSchema.oneOf;
+        delete jsonSchema.oneOf;
+      }
+    },
+  });
+  // Zod attaches a non-enumerable Standard Schema adapter. Only plain
+  // enumerable JSON may cross the referee's observation boundary.
+  return { ...json };
 }
