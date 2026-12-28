@@ -13,7 +13,7 @@ import {
 } from "@benchboss/referee";
 import { makeSpyGame } from "../src/game";
 import { teamSize } from "../src/missions";
-import { SPY_PHASE_TOOLS, currentPhase, isReady, spySafeDefault } from "../src/phases";
+import { SPY_PHASE_TOOLS, currentPhase, isReady } from "../src/phases";
 import { plugin } from "../src/plugin";
 import { spySenseResolvers } from "../src/sensing";
 import type { SpyState } from "../src/types";

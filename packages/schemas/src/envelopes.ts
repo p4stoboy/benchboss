@@ -12,10 +12,13 @@ function isPlainDataRecord(value: unknown): value is Record<string, unknown> {
   });
 }
 
-function plainRecord<T extends z.ZodTypeAny>(schema: T) {
-  return z
-    .custom<Record<string, unknown>>(isPlainDataRecord, "expected a plain data record")
-    .pipe(schema);
+const plainData = z.custom<Record<string, unknown>>(
+  isPlainDataRecord,
+  "expected a plain data record",
+);
+
+function plainRecord<T extends z.ZodType<unknown, Record<string, unknown>>>(schema: T) {
+  return plainData.pipe(schema);
 }
 
 const name = z.string().min(1);
@@ -27,7 +30,7 @@ const resourceName = name
     (key) => key !== "constructor" && key !== "prototype" && key !== "__proto__",
     "invalid resource name",
   );
-const unknownRecord = plainRecord(z.record(z.unknown()));
+const unknownRecord = plainRecord(z.record(z.string(), z.unknown()));
 
 export const ParticipationSchema = plainRecord(
   z.discriminatedUnion("status", [
@@ -50,7 +53,11 @@ export const ClockSnapshotSchema = plainRecord(
     .strict(),
 );
 
-export const ResourceBalancesSchema = plainRecord(z.record(resourceName, resourceAmount));
+// Zod records skip __proto__ before validating keys. Reject it on the
+// original record so a malformed balance cannot become an empty wallet.
+export const ResourceBalancesSchema = plainData
+  .refine((record) => !Object.hasOwn(record, "__proto__"), "invalid resource name")
+  .pipe(z.record(resourceName, resourceAmount));
 
 export const ObservationEnvelope = plainRecord(
   z

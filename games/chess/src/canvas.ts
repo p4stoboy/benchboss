@@ -60,7 +60,10 @@ function positionFromFen(fen: string): Position | undefined {
 
 const polygon = (ctx: CanvasRenderingContext2D, points: readonly (readonly [number, number])[]) => {
   ctx.beginPath();
-  points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  points.forEach(([x, y], i) => {
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
   ctx.closePath();
   ctx.fill();
   ctx.stroke();

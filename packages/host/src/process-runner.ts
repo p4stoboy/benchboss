@@ -8,7 +8,6 @@ import {
   positiveLimit,
 } from "./process-transport";
 import type { WorkerCommand, WorkerReply, WorkerSnapshot } from "./process-worker";
-import { monotonicEpochMs, sampleNext, sampleView } from "./runner";
 import type {
   AbortReason,
   MatchAbortion,
@@ -18,6 +17,7 @@ import type {
   RunnerDeps,
   SubmitEnvelope,
 } from "./runner";
+import { monotonicEpochMs, sampleNext, sampleView } from "./runner";
 
 export interface ProcessRunnerOptions extends ProcessLimits {
   maxMatches?: number;

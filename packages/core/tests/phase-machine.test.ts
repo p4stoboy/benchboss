@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createPhaseMachine, mkSeatId } from "../src/index";
 import type { GameModule, MatchConfig, SeatId } from "../src/index";
+import { createPhaseMachine, mkSeatId } from "../src/index";
 
 type S = { phase: string; pending: number; total: number; cfg: MatchConfig };
 

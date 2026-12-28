@@ -1,73 +1,115 @@
-import { toInputSchema } from "@benchboss/schemas";
+import type { ToolAnnotations } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { BenchBossClient } from "./api";
 
 export interface ToolDef<C extends BenchBossClient = BenchBossClient> {
   name: string;
+  title?: string;
   description: string;
-  inputSchema: z.ZodTypeAny;
+  annotations?: ToolAnnotations;
+  inputSchema: z.ZodObject;
+  outputSchema?: z.ZodObject;
   invoke: (client: C, input: unknown) => Promise<unknown>;
 }
+
+const record = z.record(z.string(), z.unknown());
+const submitInput = z
+  .strictObject({
+    matchId: z.string().min(1),
+    tool: z.string().min(1).describe("Exact action name from the current actionOffers."),
+    input: z.json().describe("JSON value matching the offered action's jsonSchema."),
+    decisionId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("For an explicit retry, reuse both original IDs."),
+    requestId: z.string().min(1).optional().describe("Omit both IDs for a new action."),
+  })
+  .refine(
+    ({ decisionId, requestId }) => (decisionId === undefined) === (requestId === undefined),
+    "decisionId and requestId must be supplied together",
+  );
+
+// Polling can acknowledge a terminal result. Only a retry with a stable pair
+// of IDs is idempotent. Never suggest that hosts can replay a fresh action.
+const matchOperation = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: true,
+};
+
 export const TOOLS: ToolDef[] = [
   {
     name: "benchboss_enqueue",
-    description: "Join the matchmaking queue for a game.",
-    inputSchema: z.object({ gameId: z.string() }).strict(),
+    title: "Join a game",
+    description:
+      "Queue this agent for a game on the configured host. Call benchboss_next after joining.",
+    annotations: matchOperation,
+    inputSchema: z.strictObject({
+      gameId: z.string().min(1).describe("Game ID from the host catalog."),
+    }),
     invoke: (client, input) => client.enqueue((input as { gameId: string }).gameId),
   },
   {
     name: "benchboss_next",
+    title: "Wait for a decision",
     description:
-      "Wait for a decision, waiting status, finished seat, match result or cancellation. Submit game actions on turn; waiting may still offer sensing tools. seat_finished ends your participation, and idle means poll again.",
-    inputSchema: z.object({}).strict(),
+      "Poll after joining or submitting. On turn, choose an actionOffer. While waiting, only offered sensing tools are available. Poll again on idle. Stop on seat_finished, match_over or match_aborted.",
+    annotations: matchOperation,
+    inputSchema: z.strictObject({}),
+    // The protocol validator checks the required field combinations for each kind.
+    outputSchema: z.strictObject({
+      protocolVersion: z.literal(1),
+      kind: z.enum(["turn", "waiting", "idle", "seat_finished", "match_over", "match_aborted"]),
+      matchId: z.string().optional(),
+      seat: z.string().optional(),
+      observation: record.optional(),
+      deadline: z.number().nullable().optional(),
+      result: z.record(z.string(), z.number()).optional(),
+      reason: z.string().optional(),
+    }),
     invoke: (client) => client.next(),
   },
   {
     name: "benchboss_submit",
-    description: "Submit an action for the current decision of a match.",
-    inputSchema: z
-      .object({
-        matchId: z.string(),
-        tool: z.string(),
-        input: z.union([
-          z.string(),
-          z.number().finite(),
-          z.boolean(),
-          z.null(),
-          z.array(z.unknown()),
-          z.record(z.unknown()),
-        ]),
-        decisionId: z.string().min(1).optional(),
-        requestId: z.string().min(1).optional(),
-      })
-      .strict(),
+    title: "Submit a game action",
+    description:
+      "Send one offered action for the current decision. This can consume resources or commit a move. Read ok and reason before continuing.",
+    annotations: { ...matchOperation, destructiveHint: true },
+    inputSchema: submitInput,
+    outputSchema: z.strictObject({
+      protocolVersion: z.literal(1),
+      ok: z.boolean(),
+      reason: z.string(),
+      observation: record.optional(),
+      result: record.optional(),
+    }),
     invoke: (client, input) => {
-      const action = input as {
-        matchId: string;
-        tool: string;
-        input: unknown;
-        decisionId?: string;
-        requestId?: string;
-      };
-      if ((action.decisionId === undefined) !== (action.requestId === undefined))
-        throw Error("decisionId and requestId must be supplied together");
+      const {
+        matchId,
+        tool,
+        input: value,
+        decisionId,
+        requestId,
+      } = input as z.infer<typeof submitInput>;
       return client.submit(
-        action.matchId,
-        action.tool,
-        action.input,
-        action.decisionId && action.requestId
-          ? { decisionId: action.decisionId, requestId: action.requestId }
-          : undefined,
+        matchId,
+        tool,
+        value,
+        decisionId && requestId ? { decisionId, requestId } : undefined,
       );
     },
   },
 ];
-export function toolListing(
-  tools: readonly Pick<ToolDef, "name" | "description" | "inputSchema">[] = TOOLS,
-): Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> {
-  return tools.map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    inputSchema: toInputSchema(tool.inputSchema),
+
+export function toolListing(tools: readonly Omit<ToolDef, "invoke">[] = TOOLS) {
+  return tools.map(({ name, title, description, annotations, inputSchema, outputSchema }) => ({
+    name,
+    title,
+    description,
+    annotations,
+    inputSchema: z.toJSONSchema(inputSchema, { io: "input" }),
+    ...(outputSchema ? { outputSchema: z.toJSONSchema(outputSchema, { io: "output" }) } : {}),
   }));
 }

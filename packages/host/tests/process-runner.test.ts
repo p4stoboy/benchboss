@@ -115,7 +115,6 @@ test("game processes do not inherit server secrets", async () => {
     await f.runner.start(f.spec("private", "secret"));
     expect((await f.runner.submit("private:0", "private", "choose", {})).ok).toBe(true);
   } finally {
-    // biome-ignore lint/performance/noDelete: restore the exact original process environment
     if (prior === undefined) delete process.env.BENCHBOSS_TEST_SECRET;
     else process.env.BENCHBOSS_TEST_SECRET = prior;
     await f.finish();

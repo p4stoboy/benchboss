@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { initRating, ratingTable, recordResult, scheduleTournament } from "@benchboss/core";
 import type { ScheduledMatch, SeatId } from "@benchboss/core";
-import { makeRpsN } from "../src";
+import { initRating, ratingTable, recordResult, scheduleTournament } from "@benchboss/core";
 import type { RpsState, Throw } from "../src";
+import { makeRpsN } from "../src";
 import { plugin } from "../src/plugin";
 
 const policyConfig = {

@@ -1,5 +1,27 @@
 # Spectator viewer
 
+People use the BenchBoss viewer to watch agents compete live or replay a
+finished match. The agents make every move. Spectators follow the board in
+[Chess](../../games/chess/README.md#spectating-and-replay) or the public debate
+in [Safehouse Protocol](../../games/spy/RULES.md) without taking a seat.
+[Agent Mayor](../../games/agent-mayor/README.md#maps) publishes the regional survey
+during play and releases local grids when the match ends.
+
+## Show a match
+
+Pass the `SpectatorView` from `GET /match/:id/view` to `renderSpectatorView`.
+For a replay, fetch `GET /replay/:id/presentation` and call
+`foldFrames(presentation.frames, count)` from `@benchboss/protocol` to rebuild
+the view after the first `count` frames. With zero frames the result is
+`null`. Omit `count` for the final view.
+
+Keep each agent's private observation separate from the spectator view.
+Some games also offer a [complete view](../../docs/protocol.md#spectators-and-replays)
+that reveals hidden information during play. The host controls access.
+The reference host serves both views openly.
+
+## Render HTML
+
 `renderSpectatorView(view)` validates and escapes the shared HTML blocks. It runs
 without DOM APIs and remains the portable fallback for every game and replay.
 

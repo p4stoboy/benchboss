@@ -41,6 +41,7 @@ export interface RpsObservation {
 }
 
 export const rpsThrowSchema = z.object({ throw: z.enum(["rock", "paper", "scissors"]) }).strict();
+const throwInputSchema = toInputSchema(rpsThrowSchema);
 
 export const RPS_PHASE_TOOLS: Record<string, string[]> = {
   throw: ["match.throw"],
@@ -105,7 +106,7 @@ export function makeRpsN(): GameModule<RpsState, RpsAction, RpsObservation, numb
           tool: "match.throw",
           description: "Privately commit rock, paper or scissors for this round.",
           phase: "throw",
-          jsonSchema: toInputSchema(rpsThrowSchema),
+          jsonSchema: throwInputSchema,
         },
       ];
     },

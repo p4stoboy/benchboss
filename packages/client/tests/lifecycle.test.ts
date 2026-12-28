@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createBenchBossClient } from "../src/api";
+
 const capabilities = {
   protocolVersion: 1,
   supportedProtocolVersions: [1],

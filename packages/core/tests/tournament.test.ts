@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { scheduleTournament } from "../src/index";
 import type { SeatId, TournamentPolicy } from "../src/index";
+import { scheduleTournament } from "../src/index";
 
 const policy = {
   identity: { protocolVersion: 1, runtimeVersion: "0.1.0", gameId: "rps-n", revision: "1.0.0" },

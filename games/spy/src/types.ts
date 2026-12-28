@@ -3,14 +3,7 @@ import type { ActionId, MatchId, Phase, SeatId } from "@benchboss/core";
 export type Alignment = "loyal" | "mole";
 export type Role = "loyal" | "mole" | "handler" | "deepcover" | "analyst";
 export type SpyPhase =
-  | "briefing"
-  | "intel"
-  | "comms"
-  | "proposal"
-  | "vote"
-  | "operation"
-  | "debrief"
-  | "assassinate";
+  "briefing" | "intel" | "comms" | "proposal" | "vote" | "operation" | "debrief" | "assassinate";
 
 export interface RoleDeal {
   roleBySeat: Record<SeatId, Role>;

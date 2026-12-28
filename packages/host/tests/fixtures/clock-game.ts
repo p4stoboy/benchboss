@@ -71,7 +71,7 @@ export function clockGame(rounds = 1) {
     makeGame: () => ({
       id: "clock-game",
       newMatch: (config: MatchConfig) => ({ round: 0, rounds, seats: config.seats, acted: [] }),
-      observe: (s, seat) => ({
+      observe: (_s, seat) => ({
         matchId: "m",
         phase: "choose",
         seat,

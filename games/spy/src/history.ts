@@ -20,7 +20,7 @@ export function addRecord(history: MatchHistory, r: MatchRecord): MatchHistory {
 }
 
 export function historyForSeat(history: MatchHistory, seat: SeatId): MatchRecord[] {
-  return history.filter((r) => Object.prototype.hasOwnProperty.call(r.score, seat));
+  return history.filter((r) => Object.hasOwn(r.score, seat));
 }
 
 export function historyResource(
@@ -30,7 +30,7 @@ export function historyResource(
 ): MatchRecord | null {
   const record = history.find((r) => r.matchId === matchId) ?? null;
   if (record === null) return null;
-  return Object.prototype.hasOwnProperty.call(record.score, seat) ? record : null;
+  return Object.hasOwn(record.score, seat) ? record : null;
 }
 
 export function computeBonusAwards(records: MatchRecord[]): {

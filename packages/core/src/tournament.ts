@@ -5,8 +5,8 @@ import {
   validateResources,
   validateTimingPolicy,
 } from "@benchboss/protocol";
-import { mkSeatId } from "./types";
 import type { MatchConfig, SeatId } from "./types";
+import { mkSeatId } from "./types";
 
 export type TournamentPolicy = Pick<MatchConfig, "identity" | "timing" | "resources" | "metering">;
 export interface ScheduledMatch {

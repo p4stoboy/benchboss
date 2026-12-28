@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { appendEvent, eventsToJsonl, mkSeatId, parseJsonl } from "../src/index";
 import type { LogEvent } from "../src/index";
+import { appendEvent, eventsToJsonl, mkSeatId, parseJsonl } from "../src/index";
 
 describe("append-only event log", () => {
   test("append_assigns_monotonic_zero_based_seq", () => {
