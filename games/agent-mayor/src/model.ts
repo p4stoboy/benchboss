@@ -91,6 +91,8 @@ export interface Ward {
   rent: number;
   market: number;
   supported: number;
+  protectedMarket: number;
+  protectedPublic: number;
   servicedMarket: number;
   servicedPublic: number;
   clean: boolean;
@@ -104,6 +106,20 @@ export interface Ward {
 }
 export function marketRent(city: City, ward: Ward) {
   return ward.rent + ward.landValue + Math.floor(city.propertyTax / 2);
+}
+// A lease above staffed capacity belongs to the incumbent. A death or
+// move cannot turn that protection into a vacancy or reduce market rent.
+export function lettable(ward: Ward): Ward {
+  if (!ward.protectedMarket && !ward.protectedPublic) return ward;
+  const market = ward.market - ward.protectedMarket;
+  const supported = ward.supported - ward.protectedPublic;
+  return {
+    ...ward,
+    market,
+    supported,
+    servicedMarket: Math.min(market, ward.servicedMarket),
+    servicedPublic: Math.min(supported, ward.servicedPublic),
+  };
 }
 export interface Asset {
   cell?: Point;
@@ -125,6 +141,8 @@ export interface Asset {
   secondary: number;
   wear: number;
   wearRemainder: number;
+  // Persistent maintenance coverage. Physical condition and funding cap it separately.
+  coveragePct?: number;
   site: boolean;
   retrofit: boolean;
   infill: boolean;
@@ -164,6 +182,18 @@ export interface Pact {
   end: number;
   hold: number;
 }
+export interface StaffingGap {
+  asset: string;
+  ward: (typeof WARDS)[number];
+  hiringWard: (typeof WARDS)[number];
+  scheduled: number;
+  eligible: number;
+  hired: number;
+  missed: number;
+  reason: "no_skills" | "care" | "assigned" | "pay" | "funding" | "closed" | "recovery";
+  contractorCost: number;
+  lost: Record<string, number>;
+}
 export interface Ledger {
   civic: CivicStats;
   privateRevenue: number;
@@ -184,6 +214,9 @@ export interface Ledger {
   held: number;
   upkeep: number;
   operating: number;
+  // Included in operating. Substitutes never enter the resident labour market.
+  contractorCost: number;
+  staffing: StaffingGap[];
   incomeTax: number;
   levies: number;
   propertyTax: number;

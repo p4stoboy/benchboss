@@ -279,7 +279,7 @@ States and semantics:
   annual incidents after household accounts and before scoring.
   `src/checkpoint.ts` stores persistent household and person fields between
   turns. The referee restores a private copy before applying any plan.
-  `src/{resolve,finance,infrastructure,transport,work,services,population,migration}.ts`
+  `src/{resolve,finance,infrastructure,staffing,transport,work,services,population,migration}.ts`
   settle five fiscal, operating and demographic years per plan. `sim/` runs
   scripted century matches with rotated starting positions outside the host.
   `sim/compare.ts` pairs verified runs by scenario, seed, ordered lineup and seat.
@@ -423,6 +423,34 @@ States and semantics:
   year end for a surviving resident. Empty or unreachable seats train nobody.
 - Auto budgets fund open starter crews first, then expansions, pro rata
   within each group. Explicit shares stay binding. Starter crews hire first.
+  An unfilled funded shift can buy outside help from its unused payroll
+  after local hiring. The fee counts once in operating spend and creates
+  no jobs, wages, tax or commute. Starter clinic and utility groups and
+  single-tile roads buy full emergency cover. Other starter services,
+  public health, education, safety, transit and library operations buy
+  half of missing hours. Private lines, independent commercial operations,
+  freight, expansion arts halls and arenas require local staff.
+  Business grids, public housing, towers, utility expansions, parks and
+  cycleways buy maintenance cover. Their `coveragePct` starts at 100
+  (also when missing), moves toward the share of scheduled local pay
+  delivered, floored at 50%, by at most −10 or +20 points per year,
+  including closures. Condition, funding and downstream power still bind.
+  Apply business coverage to attached starter positions before demand.
+  Preserve occupied public and market tenancies within each ward up to
+  physically open, funded housing stock. Ward counts `protectedPublic`
+  and `protectedMarket` start at zero and count leases above staffed
+  stock at opening each year. Released protected units cannot be re-let
+  or lower rents. Reassess the remaining tenancies at next opening.
+  The private census counts unoccupied, staffed `publicVacant` and
+  `marketVacant` units separately before utility checks. `vacant` is
+  their sum. Both clamp at zero under lease protection.
+  Owners see coverage and annual `ledger.staffing` exceptions with the
+  service and hiring wards, scheduled, eligible, hired and missed funded
+  positions, cause, outside fees and lost primary capacity by kind before
+  access and dispatch. `ledger.contractorCost` is the included total in
+  cents. Both reset annually to empty and zero. Owner-only `staffingAlerts`
+  lists years and hiring wards with at least two affected employers in
+  the last term, counting funded misses only. Starts empty.
   Each funded `overtime` order adds the catalogue allowance to its
   own clinic before staffing, condition, power and contract limits.
   The bonus applies only in funded years. It never alters nameplate capacity.

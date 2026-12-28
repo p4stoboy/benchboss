@@ -42,6 +42,8 @@ export function createWorld(seats: SeatId[], seed: string): World {
         rent: 300,
         market: 220,
         supported: 50,
+        protectedMarket: 0,
+        protectedPublic: 0,
         servicedMarket: 220,
         servicedPublic: 50,
         clean: true,

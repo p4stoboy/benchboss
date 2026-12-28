@@ -17,6 +17,14 @@ import {
   split,
 } from "./model";
 import { connection } from "./region";
+import {
+  type Operation,
+  coverShift,
+  fundedLimit,
+  hiringWard,
+  recordLoss,
+  staffedCapacity,
+} from "./staffing";
 
 const BASE_PAY = 1400;
 const LEGACY_BILL = CREDIT / 8;
@@ -96,6 +104,7 @@ export function initialAssets(): Asset[] {
       }
       a.upkeep = a.group === a.id ? LEGACY_BILL : 0;
       a.crew = Number(a.group === a.id);
+      if (kind === "business_grid" || kind === "public_homes") a.coveragePct = 100;
       list.push(a);
     };
     add("flats", 220, false);
@@ -160,13 +169,14 @@ interface Applicant {
 }
 interface Labour {
   skilled: number;
+  available: number;
   applicants: Applicant[];
 }
 
 function localLabour(world: World, city: City) {
   const wards: Labour[] = city.wards.map((w) => {
     w.traffic = 0;
-    return { skilled: 0, applicants: [] };
+    return { skilled: 0, available: 0, applicants: [] };
   });
   for (const h of city.households) {
     const pool = required(wards[h.ward]);
@@ -187,6 +197,7 @@ function localLabour(world: World, city: City) {
       if (p.age < 18 || p.age >= 65 || !p.skill) continue;
       pool.skilled++;
       if (p.absent) continue;
+      pool.available++;
       const threshold = draw(world.seed, 0, 1, p.id) % 100;
       pool.applicants.push({
         person: p,
@@ -200,23 +211,19 @@ function localLabour(world: World, city: City) {
   return wards;
 }
 
-interface Operation {
-  crew: number;
-  bill: number;
-  payroll: number;
-  target: number;
-}
 function operate(city: City, a: Asset, year: number, pool: Labour): Operation {
   const salary = pay(a, city);
-  const { crew, cost: full } =
+  const schedule =
     a.privateUntil > 0 ? { crew: a.crew, cost: a.upkeep } : municipalSchedule(a, city.pay);
+  const { crew, cost: full } = schedule;
+  const shift = { ...schedule, salary };
   const target = salary * crew;
   if (a.privateUntil > 0) {
     const afterLevy = a.balance - city.levy * a.crew;
     a.allocated = Math.max(0, Math.min(full, afterLevy));
     if (a.allocated < full) a.privateUntil = year;
   }
-  if (!a.condition) return { crew, bill: full, payroll: 0, target };
+  if (!a.condition) return coverShift(city, a, pool, shift);
   const maintenance = Math.floor(a.upkeep / 4);
   const inputs = full - maintenance - target;
   const maintained = Math.floor((maintenance * a.allocated) / full);
@@ -227,7 +234,7 @@ function operate(city: City, a: Asset, year: number, pool: Labour): Operation {
   a.wearRemainder = damage % maintenance;
   const available = a.allocated - maintained - supplied;
   const limit = Math.min(crew, Math.ceil(available / salary));
-  const ward = a.to >= 0 ? Math.min(a.ward, a.to) : a.ward;
+  const ward = hiringWard(a);
   let payroll = 0;
   for (let i = pool.applicants.length - 1; i >= 0 && a.hires < limit; i--) {
     const candidate = required(pool.applicants[i]);
@@ -241,32 +248,19 @@ function operate(city: City, a: Asset, year: number, pool: Labour): Operation {
     payroll += p.wage;
     a.hires++;
   }
-  // External restart service can keep an otherwise empty ward habitable.
-  if (!pool.skilled && a.group && (a.department === "utilities" || a.department === "health")) {
-    payroll = Math.min(available, target);
-  }
   if (a.privateUntil > 0) {
     const levies = city.levy * a.hires;
     city.ledger.levies += levies;
     a.balance -= maintained + supplied + payroll + levies;
   } else a.spent = maintained + supplied + payroll;
-  return { crew, bill: full, payroll, target };
+  return coverShift(city, a, pool, shift, available, payroll);
 }
 
-function potential(nameplate: number, a: Asset, op: Operation | undefined) {
-  const conditionLimit = Math.floor((nameplate * a.condition) / 100);
-  return op
-    ? Math.min(
-        conditionLimit,
-        Math.floor((nameplate * a.allocated) / op.bill),
-        Math.floor((nameplate * op.payroll) / op.target),
-      )
-    : conditionLimit;
-}
-
-function houses(city: City, ward: Ward) {
+function houses(city: City, ward: Ward, operating: Record<string, Operation>) {
   ward.supported = 0;
   ward.market = 0;
+  ward.protectedMarket = 0;
+  ward.protectedPublic = 0;
   for (const a of city.assets) {
     if (a.ward !== ward.id) continue;
     if (a.kind === "public_homes") ward.supported += a.potential;
@@ -279,6 +273,28 @@ function houses(city: City, ward: Ward) {
   };
   for (const h of city.households) if (h.ward === ward.id) tenants[h.home].push(h);
   const longest = (a: Household, b: Household) => b.tenure - a.tenure || a.id - b.id;
+  // Maintain leases before admitting anyone new. Restore only occupied
+  // units in this ward and tenure class, never damaged or unfunded units.
+  for (const a of city.assets) {
+    if (a.ward !== ward.id || (a.kind !== "public_homes" && a.kind !== "tower")) continue;
+    const op = operating[a.id];
+    if (!op?.gap) continue;
+    const shortfall =
+      a.kind === "tower"
+        ? tenants.market.length - ward.market
+        : tenants.public.length - ward.supported;
+    const keep = Math.min(Math.max(0, shortfall), fundedLimit(a.capacity, a, op) - a.potential);
+    a.potential += keep;
+    a.slots = a.potential;
+    if (a.kind === "tower") {
+      ward.market += keep;
+      ward.protectedMarket += keep;
+    } else {
+      ward.supported += keep;
+      ward.protectedPublic += keep;
+    }
+    recordLoss(op, a.kind, a.capacity - a.potential);
+  }
   for (const category of ["public", "market"] as const) {
     const max = category === "public" ? ward.supported : ward.market;
     const list = tenants[category];
@@ -300,6 +316,8 @@ function houses(city: City, ward: Ward) {
 
 export function staff(world: World) {
   for (const city of world.cities) {
+    city.ledger.staffing = [];
+    city.ledger.contractorCost = 0;
     const labour = localLabour(world, city);
     const operating: Record<string, Operation> = {};
     const primary: Record<string, Asset> = {};
@@ -320,7 +338,7 @@ export function staff(world: World) {
     );
     for (const a of works) {
       primary[a.id] = a;
-      const ward = a.to >= 0 ? Math.min(a.ward, a.to) : a.ward;
+      const ward = hiringWard(a);
       operating[a.id] = operate(city, a, world.year, required(labour[ward]));
     }
     for (const a of city.assets) {
@@ -333,13 +351,12 @@ export function staff(world: World) {
         op && op.crew !== owner.crew ? Math.floor((a.capacity * op.crew) / owner.crew) : a.capacity;
       const overtime =
         a.kind === "clinic" && city.active.some((o) => o.id === "overtime" && o.asset === a.id);
-      a.potential = potential(
-        capacity + (overtime ? required(CATALOG.overtime).capacity : 0),
-        owner,
-        op,
-      );
+      const offered = capacity + (overtime ? required(CATALOG.overtime).capacity : 0);
+      a.potential = staffedCapacity(offered, owner, op, a.kind);
       a.slots = a.potential;
-      a.secondary = potential(CATALOG[a.kind]?.secondary ?? 0, owner, op);
+      a.secondary = staffedCapacity(CATALOG[a.kind]?.secondary ?? 0, owner, op, a.kind);
+      if (a.kind !== "business_grid" && a.kind !== "public_homes" && a.kind !== "tower")
+        recordLoss(op, a.kind, offered - a.potential);
     }
     locate(city);
     for (const ward of city.wards) {
@@ -349,18 +366,27 @@ export function staff(world: World) {
           (a) => !a.site && a.ward === ward.id && ["shops", "factory", "office"].includes(a.kind),
         );
         const jobs = firms.reduce((n, a) => n + a.potential, 0);
-        if (jobs > connections.potential) {
+        // Spare grid nameplate is not spare staff. Service a fraction
+        // of the actual connected positions even in a small district.
+        const op = required(operating[connections.id]);
+        const served = Math.min(
+          connections.potential,
+          Math.floor((jobs * (connections.coveragePct ?? 100)) / 100),
+          Math.floor((jobs * connections.allocated) / op.bill),
+        );
+        if (jobs > served) {
           const caps = split(
-            connections.potential,
+            served,
             firms.map((a) => a.potential),
           );
           for (const [i, firm] of firms.entries()) {
+            recordLoss(op, firm.kind, firm.potential - required(caps[i]));
             firm.potential = required(caps[i]);
             firm.slots = firm.potential;
           }
         }
       }
-      houses(city, ward);
+      houses(city, ward, operating);
     }
   }
 }
