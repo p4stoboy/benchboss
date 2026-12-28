@@ -1,3 +1,10 @@
+import {
+  PAY_RANGE,
+  closingHappiness,
+  environmentQuality,
+  livelihoodCredit,
+  residentExperience,
+} from "./happiness";
 import { migrate, resident } from "./migration";
 import { type City, type Household, type Ward, type World, draw, rate, required } from "./model";
 import { forecast } from "./services";
@@ -21,7 +28,6 @@ export const outcomes = [
   "Sustainability",
   "Retention",
 ] as const;
-export const weights = [10, 10, 9, 9, 8, 7, 7, 5, 5, 6, 9, 5, 5, 5] as const;
 
 // Single-year ages matter on both sides of a five-year policy boundary.
 const mortality = Array.from({ length: 101 }, (_, age) =>
@@ -108,16 +114,6 @@ function cohortShift(households: Household[]) {
   }
   return { workers, service, bands };
 }
-// Integer credit units keep the same signal in scores and migration.
-const PAY_RANGE = 400;
-function livelihoodCredit(net: number) {
-  return Math.min(PAY_RANGE, Math.max(0, net - 400));
-}
-
-function environmentQuality(air: number, noise: number) {
-  return Math.floor((2 * rate(Math.max(0, 100 - air), 60) + rate(Math.max(0, 30 - noise), 20)) / 3);
-}
-
 function sample() {
   return {
     residents: 0,
@@ -186,7 +182,7 @@ function record(w: Sample, h: Household) {
 }
 
 function measures(w: Sample, ward: Ward) {
-  // The first nine rows match the scorecard. The following signals feed
+  // The first nine rows are service indicators. The following signals feed
   // fertility, mortality and the separate migration preferences.
   const [ordinary, skilled, advanced] = w.applicants;
   const n = w.residents;
@@ -227,8 +223,7 @@ function measures(w: Sample, ward: Ward) {
   return { counts, demand };
 }
 
-// Headcount only earns credit while the city supplies residents and can
-// support their services. Empty seats and unconnected homes add nothing.
+// The growth indicator measures how well the city can sustain its expansion.
 export function growthRating(
   supplied: number,
   fulfilled: number,
@@ -312,7 +307,7 @@ function profile(city: City) {
     rate(l.recurring, Math.ceil((l.obligations * 11) / 10)),
     rate(Math.max(0, expectancy - 7000), 1500),
   );
-  return { opening, ratings, wards };
+  return { opening, ratings, wards, experience: residentExperience(city) };
 }
 
 // The roster is private scratch owned by this annual settlement. Compact the
@@ -397,10 +392,7 @@ export function demography(world: World, postCommute: Routes, routes: Routes = p
       rate(survivors - (exits[index] ?? 0), survivors),
     );
     city.ratings = start.opening ? start.ratings : start.ratings.fill(0);
-    for (const [i, points] of city.ratings.entries()) {
-      city.totals[i] = (city.totals[i] ?? 0) + points;
-      city.score += points * (weights[i] ?? 0);
-    }
+    Object.assign(city, closingHappiness(city, start.experience));
     const close = bands.reduce((a, b) => a + b, 0);
     if (close !== survivors + l.births + l.incoming - l.outgoing + l.arrivals - l.departures)
       throw Error("City population failed to reconcile");

@@ -1,8 +1,8 @@
 import type { SpectatorBlock } from "@benchboss/protocol";
 import type { checkpoint } from "./checkpoint";
 import { hub } from "./geometry";
+import { needNames } from "./happiness";
 import { type Asset, CREDIT, WARDS, type World, marketRent, required } from "./model";
-import { outcomes } from "./population";
 import { survey } from "./region";
 import type { Receipt } from "./resolve";
 
@@ -155,15 +155,16 @@ export function mapPage(
       pop.people,
       city.ledger.jobs,
       Number((city.cash / CREDIT).toFixed(2)),
-      year ? Number((city.score / (year * 10000)).toFixed(2)) : "—",
+      year ? city.score : "—",
       total("births"),
       total("deaths"),
       total("arrivals"),
       total("departures"),
       world.pool,
+      city.averageHappiness === null ? "—" : Number(city.averageHappiness.toFixed(2)),
     ]);
     if (!year) continue;
-    page.factors.push([year, seat, ...city.totals.map((v) => Number((v / year / 100).toFixed(4)))]);
+    page.factors.push([year, seat, ...needNames.map((need) => city.happinessPoints[need] / 100)]);
     for (const other of world.cities) {
       if (other.id === id) continue;
       const moved = rows.reduce((sum, r) => sum + required(r.ledger.direct[other.id]), 0);
@@ -244,6 +245,7 @@ export function mapTables(pages: MapPage[]): SpectatorBlock[] {
         "From outside",
         "To outside",
         "Pool",
+        "Happiness (%)",
       ],
       pages.flatMap((p) => p.cities),
     ),
@@ -253,8 +255,8 @@ export function mapTables(pages: MapPage[]): SpectatorBlock[] {
       pages.flatMap((p) => p.moves),
     ),
     table(
-      "Score history (%)",
-      ["Year", "Seat", ...outcomes],
+      "Score by need",
+      ["Year", "Seat", ...needNames],
       pages.flatMap((p) => p.factors),
     ),
     table(

@@ -293,14 +293,16 @@ describe("resident settlement", () => {
     expect(w.pool).toBe(0);
   });
 
-  test("new residents of an empty city start service and scoring only next year", () => {
+  test("new residents in an empty city get housing and environment but no local services yet", () => {
     const w = empty();
     const c = required(w.cities[0]);
     open(c, 10);
     w.pool = 1;
     demography(w, routes(w));
     expect(residents(c)).toBe(1);
-    expect(c.score).toBe(0);
+    expect(c.score).toBe(0.3);
+    expect(c.averageHappiness).toBe(30);
+    expect(c.happinessPoints.Healthcare).toBe(0);
     expect(c.ratings.every((x) => x === 0)).toBe(true);
   });
 });

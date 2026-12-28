@@ -3,6 +3,7 @@ import { compare } from "../sim/compare";
 import { controls, fixtures, type simulate } from "../sim/run";
 import { required } from "../src/model";
 import { outcomes } from "../src/population";
+import { sampleResult } from "./result-fixture";
 
 type Game = ReturnType<typeof simulate>;
 
@@ -23,7 +24,7 @@ function study(): Game[] {
       strategy,
       n: lineup.length,
       rank: 1,
-      score: 50,
+      ...sampleResult(50),
       ratings: outcomes.map(() => 50),
       orders: 0,
       actions: {},
@@ -42,7 +43,7 @@ function study(): Game[] {
 
 function lowerScore(g: Game, seat: number) {
   const r = required(g[seat]);
-  r.score = 40;
+  Object.assign(r, sampleResult(40));
   r.ratings.fill(40);
   required(r.snapshots[0])[4] = 40;
   r.rank = g.length;
@@ -98,6 +99,20 @@ describe("Agent Mayor paired balance report", () => {
     required(required(games[0])[0]).score += 0.01;
     expect(() => compare(games, study(), 1)).toThrow(/Score/);
   });
+  it("rejects negative points, impossible happiness or stale closing snapshot", () => {
+    const baseline = study();
+    const changed = study();
+    const row = required(required(changed[0])[0]);
+    const original = structuredClone(row);
+    row.happinessPoints.Room = -1;
+    expect(() => compare(baseline, changed, 1)).toThrow(/happiness/);
+    row.happinessPoints = original.happinessPoints;
+    row.averageHappiness++;
+    expect(() => compare(baseline, changed, 1)).toThrow(/Score/);
+    row.averageHappiness = original.averageHappiness;
+    required(row.snapshots[0])[4] = 0;
+    expect(() => compare(baseline, changed, 1)).toThrow(/Score/);
+  });
   it("counts strict population thresholds, closing economic outcomes and every shortfall year", () => {
     const changed = study();
     const group = changed.flat().filter((r) => r.variant === "baseline" && r.strategy === "growth");
@@ -106,6 +121,7 @@ describe("Agent Mayor paired balance report", () => {
       r.deaths = Math.max(0, 2500 - people);
       r.births = Math.max(0, people - 2500);
       r.shortfallYears = i < 2 ? 3 : 0;
+      Object.assign(r, sampleResult(r.score, people));
       r.snapshots = [
         [5, 2, 10, 0, 25, 10],
         [100, people, 200, 3000 * r.n, 50, 1.25],

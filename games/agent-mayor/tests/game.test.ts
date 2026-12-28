@@ -49,6 +49,41 @@ const plan = {
   message: "private until settled",
 } as const;
 describe("Agent Mayor v1", () => {
+  it("settles the rulebook's five orders in one plan after a single council response", async () => {
+    const rules = await Bun.file(`${import.meta.dir}/../RULES.md`).text();
+    const example = (heading: string): unknown => {
+      const section = required(rules.split(`## ${heading}`)[1]).split("\n## ")[0];
+      return JSON.parse(required(section?.match(/```json\n([\s\S]*?)\n```/)?.[1]));
+    };
+    const council = step(session(), {
+      kind: "callTool",
+      seat: mayor,
+      tool: "match.council",
+      input: example("Convene the council"),
+    });
+    expect(council.output.ok).toBeTrue();
+    const open = step(council.session, { kind: "commitDefault", seat: other }).session;
+    const input = example("Submit a plan");
+    const sealed = step(open, { kind: "callTool", seat: mayor, tool, input });
+    expect(sealed.output.ok).toBeTrue();
+    expect(
+      step(sealed.session, { kind: "callTool", seat: mayor, tool, input }).output.ok,
+    ).toBeFalse();
+    const settled = step(sealed.session, { kind: "commitDefault", seat: other }).session;
+    const city = required(settled.state.world.cities[0]);
+    expect(settled.state.phase).toBe("council");
+    expect(settled.state.world.year).toBe(5);
+    expect(city.orders.map((o) => o.id).sort()).toEqual([
+      "backup_power",
+      "clinic",
+      "income_tax",
+      "school",
+      "study",
+    ]);
+    expect(city.topics).toContain("Energy");
+    expect(city.incomeTax).toBe(12);
+    expect(city.diary).toHaveLength(1);
+  });
   it("keeps an uncommitted rival's observations identical across different sealed plans", () => {
     const initial = planning(session());
     const submit = (input: unknown) =>
@@ -88,8 +123,9 @@ describe("Agent Mayor v1", () => {
     expect(owner.privateState).toMatchObject({
       people: required(settled.census[0]).people,
       cash: city.cash,
-      averageScore: exact,
-      score: city.score,
+      score: exact,
+      averageHappiness: city.averageHappiness,
+      happinessPoints: city.happinessPoints,
       ratings: city.ratings,
       orders: plan.orders,
       ledger: city.ledger,
@@ -100,6 +136,8 @@ describe("Agent Mayor v1", () => {
     const hidden = required(altered.world.cities[0]);
     hidden.orders = [];
     hidden.cash++;
+    hidden.averageHappiness = 0;
+    hidden.happinessPoints.Room = 0;
     hidden.ledger.jobs++;
     hidden.ledger.civic.crimes++;
     hidden.ratings.fill(0);
@@ -139,6 +177,38 @@ describe("Agent Mayor v1", () => {
     ])
       expect(() => plugin.makeGame().newMatch(c, "seed")).toThrow();
   });
+  it("ignores earlier leads and shares equal closing placements regardless of population", () => {
+    const game = plugin.makeGame();
+    const start = session().state;
+    const owner = game.observe(start, mayor);
+    expect(owner.privateState).toMatchObject({ score: 0, averageHappiness: null, years: [] });
+    // Set up two identical final terms, apart from a hypothetical earlier lead.
+    const final = planning(session()).state;
+    final.world.year = 95;
+    if (final.phase !== "plan") throw Error("Expected planning");
+    final.pending = final.world.cities.map(() => ({ kind: "caretaker" }));
+    const changed = structuredClone(final);
+    required(changed.world.cities[0]).score = 2500;
+    required(changed.world.cities[1]).score = 1;
+    const end = game.step(final);
+    const rerun = game.step(changed);
+    expect(game.score(rerun)).toEqual(game.score(end));
+    expect(plugin.publicView(rerun).result).toEqual(plugin.publicView(end).result);
+    // Equal scores can represent very different populations and happiness.
+    for (const [i, city] of end.world.cities.entries()) {
+      const census = required(end.census[i]);
+      census.people = i ? 4000 : 3000;
+      city.averageHappiness = i ? 60 : 80;
+      city.score = 2400;
+    }
+    const tied = plugin.publicView(end).result;
+    expect(tied?.seats.map((s) => [s.placement, s.outcome])).toEqual([
+      [1, "draw"],
+      [1, "draw"],
+    ]);
+    required(end.world.cities[0]).score -= 0.01;
+    expect(plugin.publicView(end).result?.seats.map((s) => s.placement)).toEqual([2, 1]);
+  });
   it("replays an eight-seat century and agrees with the in-memory simulator despite reverse commitment order", () => {
     const seed = "parity";
     let shipments = 0;
@@ -163,6 +233,29 @@ describe("Agent Mayor v1", () => {
         s = r.session;
       }
       expect(s.state.world.year).toBe((turn + 1) * 5);
+      const published = plugin.publicView(s.state);
+      const standings = published.blocks.find((b) => b.kind === "table" && b.title === "Cities");
+      if (standings?.kind !== "table") throw Error("Missing standings");
+      expect(published.result === null).toBe(turn < 19);
+      const scores = plugin.makeGame().score(s.state);
+      for (const city of s.state.world.cities) {
+        const closing = required(
+          s.state.receipts.find((r) => r.city === city.id && r.year === s.state.world.year),
+        );
+        const expected = (closing.people * closing.averageHappiness) / 100;
+        expect(scores[city.seat]).toBeCloseTo(expected, 9);
+        expect(standings.rows[city.id]?.[1]).toBe(closing.score);
+        expect(s.state.maps.at(-1)?.cities[city.id]?.[5]).toBe(closing.score);
+        expect(s.state.maps.at(-1)?.cities[city.id]?.[11]).toBe(
+          Number(closing.averageHappiness.toFixed(2)),
+        );
+        if (turn === 19) {
+          expect(published.result?.seats[city.id]?.metrics).toContainEqual({
+            label: "Year 100 score",
+            value: closing.score,
+          });
+        }
+      }
       for (const city of s.state.world.cities)
         for (const a of city.assets) {
           if (a.site && ["health", "education", "safety"].includes(a.department) && !a.hires)
