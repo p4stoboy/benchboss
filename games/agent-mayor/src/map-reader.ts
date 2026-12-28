@@ -159,12 +159,19 @@ export function readRegion(view: SpectatorView): RegionMap | undefined {
 }
 
 export function readCity(view: SpectatorView, seat: string, year: number): CityMap | undefined {
-  if (
-    !view.result ||
-    view.progress.phase !== "terminal" ||
-    !coordinate(year, 101) ||
-    year % 5 !== 0 ||
-    !view.result.seats.some((s) => s.seat === seat)
+  if (!coordinate(year, 101) || year % 5 !== 0) return;
+  const { phase, current } = view.progress;
+  if (phase === "terminal") {
+    if (!view.result?.seats.some((s) => s.seat === seat)) return;
+  } else if (
+    view.result ||
+    (phase !== "council" && phase !== "plan") ||
+    typeof current !== "number" ||
+    !coordinate(current, 100) ||
+    current % 5 !== 0 ||
+    year > current ||
+    !rows(view, "Settlement news", 5, 20 * 8) ||
+    !readRegion(view)?.seats.includes(seat)
   )
     return;
   const areas = rows(view, "Ward history", 17, 21 * 8 * 4);

@@ -93,6 +93,7 @@ describe("Agent Mayor v1", () => {
     const b = submit({ kind: "caretaker" });
     expect(observe(a, other)).toEqual(observe(b, other));
     expect(plugin.publicView(a.state)).toEqual(plugin.publicView(b.state));
+    expect(plugin.fullView(a.state)).toEqual(plugin.fullView(b.state));
     expect(plugin.makeGame().step(a.state)).toBe(a.state);
     expect(JSON.stringify(observe(a, other))).not.toMatch(
       /private until settled|hidden-seed|"members"|"households"|"census"/,
@@ -105,7 +106,48 @@ describe("Agent Mayor v1", () => {
     expect(initial.state.world.year).toBe(0);
     expect(a.state.world.cities[0]?.message).toBe("");
   });
-  it("shows only public standings to rivals and spectators while the owner sees their records", () => {
+  it("shows resolved news in Full without exposing sealed choices, mail, or diaries", () => {
+    const start = session();
+    const council = step(start, {
+      kind: "callTool",
+      seat: mayor,
+      tool: "match.council",
+      input: {
+        site: "A",
+        statement: "published statement",
+        letters: [{ to: other, text: "private letter" }],
+      },
+    }).session;
+    const full = (s: ReturnType<typeof session>) => JSON.stringify(plugin.fullView(s.state));
+    expect(full(council)).not.toMatch(/published statement|private letter|Chosen/);
+    const planning = step(council, { kind: "commitDefault", seat: other }).session;
+    expect(full(planning)).toContain("published statement");
+    expect(full(planning)).not.toContain("private letter");
+    const pending = step(planning, {
+      kind: "callTool",
+      seat: mayor,
+      tool,
+      input: { ...plan, diary: "private note" },
+    }).session;
+    expect(full(pending)).not.toContain(plan.message);
+    const settled = step(pending, { kind: "commitDefault", seat: other }).session;
+    const next = [mayor, other].reduce(
+      (s, seat) => step(s, { kind: "commitDefault", seat }).session,
+      settled,
+    );
+    const news = plugin.fullView(next.state).blocks.find((b) => b.title === "Settlement news");
+    if (news?.kind !== "table") throw Error("Missing settlement news");
+    expect(news.rows).toContainEqual([5, mayor, "published statement", plan.message, "—"]);
+    for (const s of [start, council, planning, pending, settled, next]) {
+      expect(full(s)).not.toMatch(
+        /private letter|private note|hidden-seed|"members"|"households"|"census"/,
+      );
+      expect(JSON.stringify(plugin.publicView(s.state))).not.toMatch(
+        /Settlement news|Grid changes|Plan history|Annual accounts/,
+      );
+    }
+  });
+  it("shows only public standings to rivals and Public spectators while the owner sees their records", () => {
     const game = plugin.makeGame();
     const initial = planning(session());
     const sealed = step(initial, { kind: "callTool", tool, seat: mayor, input: plan }).session;

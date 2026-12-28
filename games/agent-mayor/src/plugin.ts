@@ -3,12 +3,16 @@ import type { GamePlugin } from "@benchboss/referee";
 import { silence } from "./council";
 import { type CityState, makeAgentMayor, manifest, overview, phase, ready } from "./game";
 import { offersFor } from "./interests";
-import { mapTables, regionTables } from "./map-history";
+import { contractText, mapTables, regionTables } from "./map-history";
 import { CREDIT, WARDS, marketRent, required } from "./model";
 import { outcomes } from "./population";
 
 const display = (x: number) => Number(x.toFixed(2));
 export function publicView(s: CityState): SpectatorView {
+  return project(s, "public");
+}
+
+function project(s: CityState, mode: "public" | "full"): SpectatorView {
   const { cities, year, pool } = s.world;
   const { council } = s;
   const top = Math.max(...cities.map((c) => c.score));
@@ -37,14 +41,7 @@ export function publicView(s: CityState): SpectatorView {
         columns: ["Seat", "Score", "Contract", "Public message"],
         rows: cities.map((city) => {
           const { seat, score, contract, message } = overview(city);
-          return [
-            seat,
-            score,
-            contract
-              ? `${contract.name} (${contract.start}–${contract.end}) · ${contract.terms}`
-              : "—",
-            message || "—",
-          ];
+          return [seat, score, contractText(contract), message || "—"];
         }),
       },
       {
@@ -66,7 +63,20 @@ export function publicView(s: CityState): SpectatorView {
         rows: council?.statements.map(({ from, text }) => [council.year, from, text || "—"]) ?? [],
       },
       ...regionTables(s.world, year === 0 && s.phase === "council"),
-      ...(end ? [...terminalTables(s), ...mapTables(s.maps)] : []),
+      // The same titles must stay in the same order for every delta in a stream.
+      ...(mode === "full"
+        ? [
+            ...mapTables(s.maps),
+            {
+              kind: "table" as const,
+              title: "Settlement news",
+              columns: ["Year", "Seat", "Statement", "Announcement", "Contract"],
+              rows: s.maps.flatMap((page) => page.news),
+            },
+          ]
+        : []),
+      ...(end || (mode === "full" && year > 0) ? settlementTables(s) : []),
+      ...(mode === "public" && end ? mapTables(s.maps) : []),
     ],
     result: !end
       ? null
@@ -90,9 +100,8 @@ export function publicView(s: CityState): SpectatorView {
   };
 }
 
-// Append private operating details only to the terminal frame. Delta replays
-// retain earlier block titles in their original order.
-function terminalTables(s: CityState): SpectatorBlock[] {
+// Only settled years have measured happiness and annual accounts.
+function settlementTables(s: CityState): SpectatorBlock[] {
   const { cities } = s.world;
   return [
     {
@@ -249,6 +258,7 @@ export const plugin = {
   manifest,
   makeGame: makeAgentMayor,
   publicView,
+  fullView: (s) => project(s, "full"),
   phaseToTools: { council: ["match.council"], plan: ["match.plan"], terminal: [] },
   currentPhase: phase,
   isReady: ready,
