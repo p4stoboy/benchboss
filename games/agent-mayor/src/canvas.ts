@@ -34,7 +34,7 @@ export function cityCanvas(selection: Readonly<MapSelection> = {}): GameCanvasRe
     render(c, view, { width, height, theme = DEFAULT_CANVAS_THEME }) {
       const region = readRegion(view);
       if (!region) return false;
-      const { city = 0, year = 100, ward = 0, focus } = selection;
+      const { city = 0, year = view.progress.current ?? 100, ward = 0, focus } = selection;
       const seat = region.seats[city];
       if (!seat) return false;
       const layer = selection.layer ?? (view.result ? "city" : "region");

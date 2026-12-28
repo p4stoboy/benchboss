@@ -36,8 +36,12 @@ In each phase, `publicState` shows the year, the outside population,
 the next scheduled addition, regional map and latest delivered council statements.
 The company board is `publicState.offers`. Every entry in
 `publicState.cities` has only the seat, current score,
-last public message and last signed company contract. Live spectators
-see the same limited results. The terminal view includes detailed tables.
+last public message and last signed company contract. The Public spectator
+view shows the same limited results during play. Hosts can also offer a
+Full spectator view to anyone. It shows the starting city grids, settled
+plans, maps, population, happiness, movement and accounts as the game
+progresses. Site choices and plans stay sealed until their phase ends.
+Neither feed includes private letters or diaries.
 Station availability can be inferred from legal rail partners. Signing
 a research-dependent deal reveals that the mayor qualified.
 
@@ -218,7 +222,7 @@ is an 8×8 ward. Centre is northwest, Works northeast, Heights southeast
 and Harbour southwest. The hubs are (3,3), (11,3), (11,11) and (3,11).
 `privateState.grid.rows[y][x]` uses `.` for free land, `#` for an occupied or
 reserved parcel and `=` for a working street. Asset records show `cell` and
-the second `stop` on a route. Private grids become public at match end.
+the second `stop` on a route. The Full spectator view shows settled grids during play. The Public view adds them at match end.
 
 ```json
 [

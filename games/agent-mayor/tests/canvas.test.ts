@@ -1,7 +1,14 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import { mkSeatId } from "@benchboss/core";
 import { type SpectatorView, foldFrames } from "@benchboss/protocol";
-import { newSession, publicFrames, sessionLog, step, verifyPluginReplay } from "@benchboss/referee";
+import {
+  fullFrames,
+  newSession,
+  publicFrames,
+  sessionLog,
+  step,
+  verifyPluginReplay,
+} from "@benchboss/referee";
 import { isSpectatorView } from "@benchboss/viewer";
 import { gameConfig } from "../../tests/config";
 import {
@@ -43,6 +50,7 @@ const seat = required(seats[0]);
 const recordedRoads: boolean[][] = [];
 let start: SpectatorView;
 let after: SpectatorView;
+let live: SpectatorView;
 let end: SpectatorView;
 
 beforeAll(() => {
@@ -94,13 +102,19 @@ beforeAll(() => {
     expect(r.output.ok).toBeTrue();
     s = step(r.session, { kind: "commitDefault", seat: required(seats[1]) }).session;
     recordedRoads.push(connected(required(s.state.world.cities[0])));
-    if (i === 0) after = required(foldFrames(publicFrames(s)) ?? undefined);
+    if (i === 0) {
+      after = required(foldFrames(publicFrames(s)) ?? undefined);
+      live = required(foldFrames(fullFrames(s)) ?? undefined);
+    }
     if (i !== 19)
       expect(publicFrames(s).flatMap((f) => f.view.blocks.map((b) => b.title))).not.toContain(
         "Grid changes",
       );
   }
   end = required(foldFrames(publicFrames(s)) ?? undefined);
+  const complete = required(foldFrames(fullFrames(s)) ?? undefined);
+  expect(complete.result).toEqual(end.result);
+  expect(complete.blocks).toEqual(plugin.fullView(s.state).blocks);
   expect(
     verifyPluginReplay({
       plugin,
@@ -125,6 +139,19 @@ describe("Agent Mayor recorded map playback", () => {
     expect(draw(after).ok).toBeTrue();
     expect(draw(after, { layer: "city" })).toEqual({ ok: false, trace: [] });
     expect(readCity({ ...after, blocks: end.blocks }, seat, 5)).toBeUndefined();
+  });
+  it("renders live Full up to the last settlement, without a terminal result or future maps", () => {
+    expect(isSpectatorView(live)).toBeTrue();
+    expect(live.result).toBeNull();
+    expect(live.progress).toEqual(after.progress);
+    for (const layer of ["city", "grid"] as const) {
+      expect(draw(live, { layer }).ok).toBeTrue();
+      expect(draw(live, { layer })).toEqual(draw(end, { layer, year: 5 }));
+      expect(draw(live, { layer, year: 0 })).toEqual(draw(end, { layer, year: 0 }));
+      expect(draw(live, { layer, year: 10 }).ok).toBeFalse();
+    }
+    const blocks = [...end.blocks, ...live.blocks.filter((b) => b.title === "Settlement news")];
+    expect(readCity({ ...live, blocks }, seat, 10)).toBeUndefined();
   });
   it("reconstructs commissioning, demolition and roads at arbitrary seek positions from a single terminal view", () => {
     expect(isSpectatorView(end)).toBeTrue();

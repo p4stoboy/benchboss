@@ -7,6 +7,21 @@ const root = resolve(import.meta.dir, "..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 const readme = read("README.md");
 
+test("source docs link to the protocol overview and preserve its section targets", () => {
+  const setup = Bun.markdown.html(readme, { headings: { ids: true } });
+  const reference = Bun.markdown.html(read("docs/protocol.md"), { headings: { ids: true } });
+  for (const page of [setup, reference]) {
+    expect(page).toContain('href="https://benchboss.org/docs/game-contract/"');
+  }
+  expect(reference).toContain('href="../README.md#change-the-outcome"');
+  expect(setup).toContain('id="change-the-outcome"');
+
+  // The public overview links directly to these sections on GitHub.
+  expect(setup).toContain('id="try-a-match-locally"');
+  expect(reference).toContain('id="join-observe-act"');
+  expect(reference).toContain('id="verify-a-replay"');
+});
+
 function expandCounts(value: string) {
   if (!value.includes("–")) return value.split(", ").map(Number);
   const [min, max] = value.split("–").map(Number);

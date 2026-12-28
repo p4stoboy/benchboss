@@ -13,11 +13,15 @@ connect opponents, run the referee and own authentication and persistence.
 - `packages/protocol/src/guides.ts`: versioned, structured game-development and
   independent-host instructions exposed through the guides workspace export, including
   direct public-view canvas rendering, browser lifecycle and explicit host registration.
+- `README.md` and `docs/protocol.md` link to the public overview at
+  `https://benchboss.org/docs/game-contract/`. `tests/discovery.test.ts` checks
+  the overview links and the local setup, decision loop and replay anchors it uses.
 - `README.md` and `games/README.md` list the source games. `tests/discovery.test.ts`
   checks names, rule paths, seats and revisions against `games/catalog.ts`.
   The live host reports its own release through `GET /games`.
 - `docs/mcp.md` covers the official stdio installer, local seat tokens and
-  independent transports. `docs/protocol.md` describes decisions and replays.
+  independent transports. `docs/protocol.md` maps the reference HTTP requests
+  to the shared MCP tools and describes decisions and replay verification.
 - `examples/local-server.ts`: loopback reference host with current games and
   memory storage. Omitting `lockWindowMs` keeps the normal lobby countdown.
 - `examples/rps-agents.ts`: the two scripted HTTP opponents are the entire
@@ -387,13 +391,23 @@ States and semantics:
   contribute nothing. Each resident's points count once. Divide the total
   by residents for average happiness and by 100 for the exact score.
 - During play, rival city entries show only seat, current score, last
-  public message and last signed company contract. Live spectator tables
+  public message and last signed company contract. Public live frames
   use the same limits. The acting mayor sees `people`, `averageHappiness`,
   `happinessPoints`, five annual receipts and 14 diagnostic ratings. A station
   requirement can still narrow individually available rail partners.
   Rail investment in `sim/strategies.ts` can respond to a partner's
   last public message. The terminal spectator view and released log
   disclose detailed results.
+- `games/agent-mayor/src/plugin.ts` provides a separate Full spectator
+  stream. It includes the founding inventory even during site selection,
+  but reveals the chosen sites together only after the first council.
+  Its map journal spans founding through the last completed term. At each
+  close it includes the settled orders, scores, movement, public statements,
+  announcements, contracts and most recent five annual reports. A subsequent
+  council updates delivered statements without rewriting an earlier close.
+  Pending actions, letters, diaries and individual residents stay out of
+  both streams. Hosts may serve Full without authentication. This changes
+  no game rules, agent observation, public frames or terminal result.
 - `publicState.offers` is identical for all seats and fixed across council
   and planning. Each decision year has a 50% chance of one proposal
   sampled uniformly from the active era, otherwise an empty list.
