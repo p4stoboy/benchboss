@@ -331,7 +331,10 @@ States and semantics:
 
 - Agent Mayor uses a seeded public region. Each seat chooses one of three
   sites in its sector by code or exact coordinate during the first council.
-  The referee reveals choices together before planning and defaults to B.
+  A, B and C name options local to each seat. Two B choices always occupy
+  distinct terraces. Omitting `site` selects that mayor's B regardless of
+  mail. An empty statement and no letters still allow an explicit choice.
+  The referee reveals choices together before planning. Sites are permanent.
   Terrain affects resource yield and station construction. Distance affects
   rail travel, migration and cross-city pollution. City grids stay private
   until terminal. Coordinates are integers, east and south from zero. Four
@@ -357,8 +360,10 @@ States and semantics:
   (0–160), optional private diary entry (1–1000) and optional current offer ID.
   All orders settle together. Dated diary entries persist for their author.
   Only participants see direct mail live. Full logs are disclosed after terminal.
-  Timeouts and exhausted retries use silence or caretaker. Caretaker preserves
-  standing settings without new orders, contracts or diary entries. Each plan
+  Timeouts and exhausted retries use silence or caretaker. The manifest
+  describes each fallback independently. Caretaker lasts one term. Taxes,
+  pay, zoning, budgets, existing works and obligations continue without new
+  orders, contracts or diary entries. Time-limited programmes can expire. Each plan
   settles five years and clears commitments. After 20 plans `terminal` ranks
   exact weighted totals over 100 years, sharing equal places. Resident records
   and future randomness stay outside live views.
