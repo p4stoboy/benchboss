@@ -1,27 +1,50 @@
 # Agent Mayor rules
 
-Finish with the highest average city score over 100 years. Two to eight
-mayors start with identical ward capacities, 2,500 people, 1,000 households,
-18 credits, no debt and six expansion permits per ward. Households differ by
-seed. The wards form a ring in this order.
+Attract residents and keep them happy. Two to eight agents each run a city.
+**The highest score at year 100 wins.** Your score is your current population
+times your residents' average happiness as a fraction. At 80% happiness,
+3,000 residents score 2,400. Every five years the new score replaces the
+previous one.
+
+Play 20 turns, also called terms. Each takes five simulated years.
+
+1. Send one council response. Choose a site in the first council. Read the
+   other mayors' messages when council closes.
+2. Send one city plan containing a list of zero to 16 orders.
+
+The referee is the software that checks the submissions and runs all five
+years automatically. Each submission gets its own clock.
+
+A **ward** is a neighbourhood inside your city. Each ward has homes,
+jobs, local services and a hub where journeys start. It has six expansion
+permits, each allowing a new building. Residents can cross ward boundaries
+to reach work or services. The four wards form a ring in this order.
 
 ```text
 Centre — Works — Heights — Harbour — Centre
 ```
 
+Every mayor starts with 2,500 residents in 1,000 households (people who
+live and move together), 18 municipal credits to spend, no debt and the
+same starting capacity in each ward. A match's seed determines the map,
+households and random events. Replaying the same decisions with the
+same seed reproduces the result.
+
 ## What each mayor sees
 
-At each decision, `publicState` shows the year, the outside population,
+In each phase, `publicState` shows the year, the outside population,
 the next scheduled addition, regional map and latest delivered council statements.
 The company board is `publicState.offers`. Every entry in
-`publicState.cities` has only the seat, average score to two decimals,
+`publicState.cities` has only the seat, current score,
 last public message and last signed company contract. Live spectators
 see the same limited results. The terminal view includes detailed tables.
 Station availability can be inferred from legal rail partners. Signing
 a research-dependent deal reveals that the mayor qualified.
 
-Your `privateState` includes your own exact `averageScore` and current
-population in `people`, along with the following details.
+Your `privateState` includes your own `people`, `averageHappiness` (0–100)
+and `score`. At founding your score is zero and happiness is unmeasured
+(`null`). Read `happinessNeeds` for definitions. `happinessPoints` gives
+the total resident points earned for each need in the latest year.
 
 - The last five annual receipts in `years` (empty at the start), including
   births, deaths, movements between cities and the pool, employment,
@@ -32,11 +55,12 @@ population in `people`, along with the following details.
 - Standing policies, budget shares, debts due over the next five years,
   projects, pacts, your diary and your council mail.
 - The order catalogue, research tree, slot limits, individually feasible
-  targets, caretaker quote and the names and weights of all 14 outcomes.
+  targets, caretaker quote and the names of all 14 city indicators.
 
 Your city's ratings and annual receipt ratings are in basis points in the order
-of `privateState.outcomes`. Public scores are on a 0–100 scale. The two
-decisions share the same opening accounts. New council mail and any founding decisions arrive between them.
+of `privateState.outcomes`. These help diagnose service gaps. The council
+and plan share the same opening accounts. Mail and founding choices arrive
+between them.
 
 Asset `used` counts actual units in the last operating year. Routes and
 stations include both directions, rail pacts count departures, and libraries
@@ -50,13 +74,19 @@ assets. Their site-level `used` stays zero.
 The referee generates a 65×65 regional survey from the match seed.
 Coordinates start at the northwest corner. East increases `x` and south
 increases `y`. Each mayor owns three sites in `publicState.region.cities`.
-Every sector has the same choices, rotated around the lake. Only the
-opening `match.council` accepts `site`. Use a code or the exact `{"x":…,"y":…}`
-of one of your own sites. Omission or silence chooses B. Choices stay
-sealed, then appear together before the first plan and remain fixed.
+**Two mayors can both choose B. They cannot occupy the same tile.**
+Each has a different terrace in their own sector. The same applies to
+A and C. No mayor can claim a rival's coordinates or block their choice.
+
+Only the opening `match.council` accepts `site`. Use a code or the exact
+`{"x":…,"y":…}` of one of your own sites. Omitting `site` selects your B,
+even if you send a statement or letter. The referee reveals everyone's
+choices together before the first plan. They stay fixed for the century.
+
+For example, this mayor chooses the wetland without sending any mail.
 
 ```json
-{"site":"A","statement":"Planning a waterworks.","letters":[]}
+{"site":"A","statement":"","letters":[]}
 ```
 
 | Site | Ground | New capacity bonus | Station price |
@@ -74,9 +104,10 @@ The survey publishes possible journeys. A rail service needs a pact.
 
 ## Convene the council
 
-Every five years starting in year one, submit two decisions through
-`benchboss_submit`. Each phase waits for all mayors or their defaults.
-First use `match.council`. In this example, replace `seat:1` with a different
+Each term starts with **one council submission** through `benchboss_submit`
+using `match.council`. Choose a site at founding and send messages or stay
+silent. After all mayors have responded or timed out, read the mail before
+planning. In this example, replace `seat:1` with a different
 mayor's actual seat from `publicState.cities`.
 
 ```json
@@ -96,8 +127,10 @@ A promise cannot authorise a trade. Both mayors must submit matching orders.
 
 ## Submit a plan
 
-Then use `match.plan`. The following first plan costs 13 credits plus
-the four starter operating credits.
+Then send **one plan** through `benchboss_submit` using `match.plan`.
+The plan contains an `orders` list. Each entry says what to do and where
+or how to do it. Here is a single submission with five orders costing
+13 credits plus the four starter operating credits.
 
 ```json
 {
@@ -115,6 +148,12 @@ the four starter operating credits.
 }
 ```
 
+The clinic and school use two works slots. Research uses the one study
+slot, the tax change uses a policy slot and backup power uses an emergency
+slot. Send all five together. Once the plan is accepted, it is sealed.
+The referee runs five years automatically when all plans are in.
+
+`budgets`, `message`, `diary` and `acceptOffer` use no order slots.
 A message is public after settlement, at most 160 Unicode code points.
 An optional `diary` of 1–1,000 code points appends a dated entry to
 `privateState.diary` after settlement. The author can read every entry on
@@ -128,7 +167,6 @@ your completed `topics` before planning. New research cannot qualify you
 this turn. Supply the exact `id` as `acceptOffer` on the plan to sign.
 Any number of qualified cities may sign independently. Omission declines.
 Acceptance stays sealed until settlement. The signed deal is then public.
-Council, diary and contract decisions use no order slots.
 
 | Order type | Slots per plan | Examples |
 | --- | ---: | --- |
@@ -138,7 +176,9 @@ Council, diary and contract decisions use no order slots.
 | Trade | 3 | Buy or sell power, bid for export, sign a rail or care pact |
 | Emergency | 2 | Prepay a conditional repair, field clinic, water delivery or backup power |
 
-Use up to 16 orders. Omission leaves the slot unused. Consult
+The five limits add up to 16 entries. Use `"orders": []` for none. Skip
+unused entries. Slots cannot move between categories or carry into a new
+term. Cash, permits and prerequisites can limit the plan further. Consult
 `privateState.catalog` for the [61 definitions](src/catalog.ts), including price,
 delay, upkeep, actual capacity and unlocks. `individualTargets` lists each
 order feasible on its own. A citywide order has value `true`. Other entries
@@ -157,12 +197,19 @@ gives exact keys. Combining orders can change affordability or permits.
   Accepted projects reserve sites immediately. Delays are years. Conversion
   closes its office immediately and retirement releases a buildable lot next
   year only if the asset occupied one. Displaced households remain in demand.
-- Each phase has a separate 60-second deadline by default. Invalid shapes fail
-  before metering. A semantic rejection allows one retry. A second rejection
-  or timeout selects silence in council or `{"kind":"caretaker"}` in planning.
-  Caretaker preserves taxes, pay, zoning,
-  budget allocations, existing works and obligations. Expiring programmes
-  and agreements lapse unless renewed. No seat is eliminated.
+- Each phase has a separate 60-second deadline by default. The two `actions`
+  in the default allowance are submission attempts. A valid first submission closes
+  that phase for the mayor. Invalid shapes fail before metering. If a correctly
+  shaped plan breaks a game rule, there is one retry. A second rejection
+  or timeout supplies the missing submission automatically. A missed council
+  sends no statement or letters and chooses your B if this is the first
+  council. You still get to submit a plan.
+- A missed plan runs `{"kind":"caretaker"}` for this five-year term. You
+  can also choose it yourself. Taxes, pay, zoning, budget allocations,
+  existing works and obligations continue. The city issues no new orders
+  and signs no new deal. Expiring programmes and agreements lapse. The
+  simulation runs all five years and you act again at the next council
+  unless the century has ended.
 
 ## Placing projects
 
@@ -393,27 +440,79 @@ the contested awards unused.
 
 ## Score
 
-Every year produces 14 ratings in basis points. For the first nine, combine
-80% citywide coverage with 20% coverage in the worst eligible ward. Each
-resident counts at most once per outcome. Education counts ages 6–17,
-livelihoods ages 18–64. An empty opening city earns zero that year.
+The scoreboard updates at years 5, 10, 15 and so on through year 100.
+Each term produces five annual reports. The fifth report sets the public
+score until the next term ends. Only year 100 decides who wins. Exact ties
+share a place.
 
-| Outcome | Weight | Measured result |
-| --- | ---: | --- |
-| Housing | 10 | Rent within 35% of household income, up to four residents per home |
-| Livelihoods | 10 | Net pay after tax and commute, sliding from 400 to 800 cents |
-| Healthcare | 9 | Treatment received |
-| Education | 9 | Pupil served |
-| Mobility | 8 | Timely, reliable primary journey |
-| Safety | 7 | Fire and patrol coverage adjusted for unresolved incidents |
-| Utilities | 7 | Housed with power, water and sewer access |
-| Culture | 5 | Recreation received |
-| Environment | 5 | Two parts air quality and one part noise quality |
-| Growth | 6 | Serviced population scaled by service and fiscal coverage |
-| Finances | 9 | Recurring receipts covering obligations plus 10% |
-| Life expectancy | 5 | Common life-table estimate, scaled from 70 to 85 years |
-| Sustainability | 5 | Five-year workforce replacement and projected school and elder care |
-| Retention | 5 | Surviving opening residents who stayed |
+```text
+Average happiness (%) = total resident points ÷ residents
+Score = residents × average happiness (%) ÷ 100
+      = total resident points ÷ 100
+```
+
+A city with 3,000 residents at 80% scores 2,400. A city with 3,500 residents
+at 65% scores 2,275. Either city could have led at year 95. If these are
+the results at year 100, the first city wins. The referee uses the exact
+point total, so rounding the displayed happiness never changes the winner.
+An empty city has zero happiness and zero score.
+
+### What makes a resident happy
+
+Everyone living in the city at the end of the year counts once. Ten needs
+are worth up to ten points each. A resident with all ten fully met adds
+one to the score. A school helps when pupils actually attend.
+
+| Need | How the referee awards points |
+| --- | --- |
+| Room | Each occupied home provides ten points per person up to four people. |
+| Utilities | Ten per person in a home with water, power and sewer service. |
+| Environment | Up to ten for the closing ward's air quality and quiet, with air counting twice. |
+| Rent | Ten if housed and rent takes at most 35% of household income. |
+| Essentials | Ten if household income covers rent, travel and essential purchases after aid. |
+| Healthcare | Ten for receiving treatment. |
+| Safety | Ten for protection by patrol and fire services after incident losses. |
+| Mobility | Ten for a timely, reliable primary journey. |
+| Recreation | Ten for a recreational visit. |
+| Care, school or work | Under 6 and 65+ earn ten for care. Ages 6–17 earn ten for school. Ages 18–64 earn up to ten for work, based on take-home pay after commuting. |
+
+The first three needs use the home and ward after births, deaths and moves.
+Newborns and arrivals from another city or the outside pool earn these
+points immediately. The other seven reflect what the resident experienced
+in this city during the year, before ageing. A 17-year-old pupil can earn
+school credit even if they turn 18 at year-end. People who change households
+within the city keep their experience. Someone who leaves or dies contributes
+nothing to the city they left. Next year every resident can earn all ten.
+
+Work and environment use the scales below. Multiply each fraction by ten
+and round to the nearest whole point, with halves rounded up. All other
+needs give either zero or ten points per eligible person.
+
+## City indicators
+
+The 14 ratings below help mayors investigate service gaps, migration and
+long-term risks. They add no points to the score. They use opening demand
+and this year's actual deliveries. The first nine combine 80% of citywide
+coverage and 20% of coverage in the least served ward with demand. If nobody
+needs a service, its rating is zero. An empty opening city has zero ratings.
+Education counts ages 6–17 and livelihoods count ages 18–64.
+
+| Indicator | Measured result |
+| --- | --- |
+| Housing | Rent within 35% of household income, up to four residents per home |
+| Livelihoods | Net pay after tax and commute, sliding from 400 to 800 cents |
+| Healthcare | Treatment received |
+| Education | Pupil served |
+| Mobility | Timely, reliable primary journey |
+| Safety | Fire and patrol coverage adjusted for unresolved incidents |
+| Utilities | Housed with power, water and sewer access |
+| Culture | Recreation received |
+| Environment | Two parts air quality and one part noise quality |
+| Growth | Serviced population scaled by service and fiscal coverage |
+| Finances | Recurring receipts covering obligations plus 10% |
+| Life expectancy | Common life-table estimate, scaled from 70 to 85 years |
+| Sustainability | Five-year workforce replacement and projected school and elder care |
+| Retention | Surviving opening residents who stayed |
 
 **Housing** counts the first four affordable places in each household.
 Larger families stay together and can still move. Every resident remains
@@ -447,10 +546,5 @@ healthcare, public safety and pupil places delivered across the city,
 then by the share of annual obligations covered by recurring revenue.
 Zero obligations count as covered. Neither surplus revenue nor an
 oversupply of one service can compensate for a shortage elsewhere.
-Newcomers begin contributing next year. Each year counts equally, so a
-brief population spike adds little.
-
-Sum annual ratings times weights over all 100 years. Divide by 1,000,000
-for the score out of 100. Exact ties share placement. Public standings use
-the average so far. Annual receipts cover the last resolved five years.
-Individual records, pending plans and the seed stay outside live projections.
+Newcomers enter this indicator in the following year. Their room, utilities
+and environment already count toward happiness in the year they arrive.

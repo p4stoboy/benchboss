@@ -30,7 +30,7 @@ No individual is labelled an offender.
   safe resident loses coverage. Clearing a case ends that penalty in the
   same year. Each uncontained fire removes safety from up to five residents.
   Only residents covered by both services can lose safety, at most once per
-  person per year. Safety feeds the existing score, movement, survival and growth calculations.
+  person per year. Safety affects resident happiness, movement, survival and the growth indicator.
   Property losses divert 60 cents for a solved report or 400 cents for an
   unsolved report, plus 200 cents for a contained fire or 3,000 cents for
   an uncontained fire, from the city's next retail demand. Prior cases

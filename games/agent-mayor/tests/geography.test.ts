@@ -69,6 +69,34 @@ describe("The opening survey", () => {
       }
     }
   });
+  it("lets every mayor choose the same letter without competing for a tile", () => {
+    const game = plugin.makeGame();
+    for (const count of plugin.manifest.seatCounts) {
+      const mayors = Array.from({ length: count }, (_, i) => mkSeatId(i));
+      const opening = game.newMatch(gameConfig(plugin.manifest, "shared-code", mayors), "lake");
+      for (const code of ["A", "B", "C"] as const) {
+        const sealed = mayors.reduce((state, mayor) => {
+          // Speech and siting are independent. Omit the site on just one B ballot.
+          const ballot =
+            code === "B" && mayor === seat
+              ? { statement: "Open to trade.", letters: [] }
+              : { ...silence(), site: code };
+          const result = game.submit(state, mayor, ballot, "match.council");
+          expect(result.accepted).toBeTrue();
+          return result.state;
+        }, opening);
+        const revealed = game.observe(game.step(sealed), seat).publicState.region;
+        const occupied: string[] = [];
+        for (const city of revealed.cities) {
+          expect(city.selected).toBe(code);
+          const { x, y } = required(city.sites.find((site) => site.code === city.selected));
+          expect(occupied).not.toContain(`${x},${y}`);
+          occupied.push(`${x},${y}`);
+        }
+        expect(occupied).toHaveLength(count);
+      }
+    }
+  });
   it("cannot select foreign or malformed coordinates, or move after founding", () => {
     const w = start();
     const own = required(siteFor(w.region, 0, "C"));

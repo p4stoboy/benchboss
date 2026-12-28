@@ -319,7 +319,8 @@ describe("independent public host", () => {
       ],
     });
 
-    const plain = buildLocalServer({ registry: f.registry });
+    // Both requests must sample the same instant to compare the entire view, including clocks.
+    const plain = buildLocalServer({ registry: f.registry, now: () => 1_000 });
     plain.runner.start(f.spec);
     const fallback = await plain.app.fetch(new Request("http://local/match/m/view/full"));
     expect(await fallback.json()).toEqual(

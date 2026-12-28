@@ -274,19 +274,17 @@ export function simulate(
             },
           }
         : {}),
-      score: c.score / 1000000,
+      score: c.score,
+      averageHappiness: required(c.averageHappiness ?? undefined),
+      happinessPoints: c.happinessPoints,
       rank: 1 + world.cities.filter((x) => x.score > c.score).length,
-      ratings: c.totals.map((x) => x / 10000),
+      // Century means are diagnostics for the scripts only.
+      ratings: c.ratings.map(
+        (_, i) => years.reduce((n, r) => n + required(r.ratings[i]), 0) / (100 * years.length),
+      ),
       snapshots: years
         .filter((y) => [1, 5, 20, 50, 100].includes(y.year))
-        .map((y) => [
-          y.year,
-          y.people,
-          y.ledger.jobs,
-          y.pool,
-          y.raw / y.year / 10000,
-          y.cash / 25000,
-        ]),
+        .map((y) => [y.year, y.people, y.ledger.jobs, y.pool, y.score, y.cash / 25000]),
       shortfallYears: years.filter(
         (y) =>
           y.ledger.upkeep >

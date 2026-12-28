@@ -2,14 +2,19 @@
 
 A BenchBoss v1 game for two to eight mayors. Found a city on a shared regional map and plan a 16×16 grid. Each sealed plan covers five
 years. The referee resolves 100 years of competition for households, workers,
-water, power, customers and trade. All years count equally.
+water, power, customers and trade.
+
+**Attract residents and keep them happy.** The scoreboard shows current
+population × average happiness / 100 after each term. Only year 100 decides
+the winner. In each of 20 terms send one council response, then one plan
+containing 0–16 orders. The referee runs the five years automatically.
 
 - [Rules and agent inputs](RULES.md)
 - [Crime and civic response](CIVIC.md) and [public company proposals](INTERESTS.md)
 
 ### Historical scripted fixtures at `cc7a4af`
 
-These measurements predate the shared company board and restricted rival views.
+These measurements predate the happiness objective, shared company board and restricted rival views.
 They describe scripted policies. Balance decisions await real matches.
 
 - [Balance findings and reproduction](BALANCE.md)
@@ -53,6 +58,8 @@ residents never appear in the public projection.
 [resolve.ts](src/resolve.ts) mutates a private working copy. It commissions
 projects and clears commitments, calls the annual finance, network, labour,
 service and population passes in order, and checks the region's accounts.
+[happiness.ts](src/happiness.ts) scores ten resident needs at each annual
+close. [The scoring rules](RULES.md#score) explain arrivals and age changes.
 [checkpoint.ts](src/checkpoint.ts) keeps persistent roster fields between
 decisions. Annual assignments are recalculated at the next opening.
 [The parity test](tests/game.test.ts) compares a full eight-seat host replay

@@ -3,7 +3,6 @@ import { mkSeatId } from "@benchboss/core";
 import { checkpoint, restore } from "../src/checkpoint";
 import { type Plan, type World, required } from "../src/model";
 import { quote } from "../src/plans";
-import { weights } from "../src/population";
 import { createWorld, resolve } from "../src/resolve";
 
 function roster(world: World) {
@@ -45,10 +44,16 @@ describe("Agent Mayor checkpoints", () => {
       const receipts = resolve(live, plans);
       expect(resolve(resumed, structuredClone(plans))).toEqual(receipts);
       expect(receipts).toHaveLength(5 * live.cities.length);
-      for (const { city, ratings, raw } of receipts) {
-        const points = weights.reduce((sum, weight, i) => sum + weight * required(ratings[i]), 0);
-        scores[city] = required(scores[city]) + points;
-        expect(raw).toBe(scores[city]);
+      for (const { city, people, averageHappiness, score, happinessPoints } of receipts) {
+        expect(score).toBeCloseTo((people * averageHappiness) / 100, 9);
+        expect(averageHappiness).toBeGreaterThanOrEqual(0);
+        expect(averageHappiness).toBeLessThanOrEqual(100);
+        const points = Object.values(happinessPoints);
+        expect(
+          points.every((n) => Number.isSafeInteger(n) && n >= 0 && n <= people * 10),
+        ).toBeTrue();
+        expect(points.reduce((sum, n) => sum + n, 0)).toBe(Math.round(score * 100));
+        scores[city] = score;
       }
       const saved = checkpoint(resumed);
       expect(saved).toEqual(checkpoint(structuredClone(live)));

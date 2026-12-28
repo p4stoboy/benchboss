@@ -2,8 +2,10 @@ import { describe, expect, it } from "bun:test";
 import { attribution } from "../sim/attribution";
 import { emptyMetrics, fixtures, type simulate } from "../sim/run";
 import { type Strategy, strategies } from "../sim/strategies";
+import { needNames } from "../src/happiness";
 import { required } from "../src/model";
-import { outcomes, weights } from "../src/population";
+import { outcomes } from "../src/population";
+import { sampleResult } from "./result-fixture";
 
 type Game = ReturnType<typeof simulate>;
 
@@ -19,7 +21,7 @@ function study(name: Strategy, target: number, schedule = fixtures(4)): Game[] {
         city,
         strategy,
         n: lineup.length,
-        score,
+        ...sampleResult(score),
         rank: 1 + scores.filter((s) => s > score).length,
         ratings: outcomes.map(() => score),
         orders: 0,
@@ -111,20 +113,18 @@ describe("Council attribution", () => {
     expect(result).toContain("| transit | 320 | 50 | 270 | 0 | -270 | -50 | 0 | -320 |");
     expect(result).toContain("| transit | 64 | 0 | 64 | 0 | -64 | 0 | 0 | -64 |");
   });
-  it("compares Transit with each rival only in shared games and weights each outcome in points", () => {
+  it("breaks the year-100 margin into the ten needs only in games shared with each rival", () => {
     // Neither rival's high scores in Transit-free fields should enter the margin.
     const withTransit = fixtures(4).filter((f) => f.lineup.includes("transit"));
     const without = fixtures(4).filter((f) => !f.lineup.includes("transit"));
     const a = study("balanced", 45, withTransit).concat(study("balanced", 90, without));
     const d = study("services", 55, withTransit).concat(study("services", 90, without));
-    const move = outcomes.indexOf("Mobility");
-    const money = outcomes.indexOf("Finances");
     // An offsetting change should leave total score and ties unchanged.
     for (const game of a) {
       const services = game.find((r) => r.strategy === "services");
       if (!services) continue;
-      services.ratings[move] = 50 - required(weights[money]);
-      services.ratings[money] = 50 + required(weights[move]);
+      services.happinessPoints.Mobility -= 100;
+      services.happinessPoints.Rent += 100;
     }
     const report = attribution(a, reruns(a), reruns(d), d);
     expect(report).toContain("| Shared starts | 208 | 208 | 216 | 216 |");
@@ -137,8 +137,8 @@ describe("Council attribution", () => {
     };
     const mobility = points("Mobility");
     expect(required(mobility[2])).toBeGreaterThan(0);
-    expect(points("Finances")[2]).toBe(-required(mobility[2]));
-    const components = outcomes.map(points);
+    expect(points("Rent")[2]).toBe(-required(mobility[2]));
+    const components = needNames.map(points);
     for (const [i, total] of points("Mean margin").entries()) {
       expect(components.reduce((sum, row) => sum + required(row[i]), 0)).toBeCloseTo(total);
     }
@@ -277,9 +277,9 @@ describe("Council attribution", () => {
     const money = outcomes.indexOf("Finances");
     for (const game of noTransport) {
       const transit = required(game.find((r) => r.strategy === "transit"));
-      // Offset the two ratings so the weighted score stays exactly 50.
-      transit.ratings[move] = 50 - required(weights[money]);
-      transit.ratings[money] = 50 + required(weights[move]);
+      // These diagnostics can change independently of final happiness.
+      transit.ratings[move] = 45;
+      transit.ratings[money] = 55;
     }
     const complete = base.concat(noTransport);
     const report = attribution(complete, affected, affected, complete, undefined, (name) =>

@@ -1,5 +1,6 @@
 import type { SeatId } from "@benchboss/core";
 import type { CivicStats } from "./civic";
+import type { HappinessPoints } from "./happiness";
 import type { Offer } from "./interests";
 import type { FoundingSite, Point, Region } from "./region";
 export const WARDS = ["Centre", "Works", "Heights", "Harbour"] as const;
@@ -242,8 +243,9 @@ export interface City {
   baseline: number;
   initialJobs: number;
   score: number;
+  averageHappiness: number | null;
+  happinessPoints: HappinessPoints;
   ratings: number[];
-  totals: number[];
 }
 export interface World {
   region: Region;

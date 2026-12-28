@@ -1,7 +1,7 @@
 import type { SpectatorBlock, SpectatorView } from "@benchboss/protocol";
 import type { GamePlugin } from "@benchboss/referee";
 import { silence } from "./council";
-import { type CityState, average, makeAgentMayor, manifest, overview, phase, ready } from "./game";
+import { type CityState, makeAgentMayor, manifest, overview, phase, ready } from "./game";
 import { offersFor } from "./interests";
 import { mapTables, regionTables } from "./map-history";
 import { CREDIT, WARDS, marketRent, required } from "./model";
@@ -36,7 +36,7 @@ export function publicView(s: CityState): SpectatorView {
         title: "Cities",
         columns: ["Seat", "Score", "Contract", "Public message"],
         rows: cities.map((city) => {
-          const { seat, score, contract, message } = overview(city, year);
+          const { seat, score, contract, message } = overview(city);
           return [
             seat,
             score,
@@ -78,7 +78,11 @@ export function publicView(s: CityState): SpectatorView {
             placement: 1 + cities.filter((b) => b.score > c.score).length,
             outcome: c.score === top ? (leaders.length > 1 ? "draw" : "win") : "loss",
             metrics: [
-              { label: "Century score", value: average(c, year) },
+              { label: "Year 100 score", value: c.score },
+              {
+                label: "Average happiness (%)",
+                value: display(required(c.averageHappiness ?? undefined)),
+              },
               { label: "Residents", value: required(s.census[c.id]).people },
             ],
           })),
@@ -89,16 +93,26 @@ export function publicView(s: CityState): SpectatorView {
 // Append private operating details only to the terminal frame. Delta replays
 // retain earlier block titles in their original order.
 function terminalTables(s: CityState): SpectatorBlock[] {
-  const { cities, year } = s.world;
+  const { cities } = s.world;
   return [
     {
       kind: "table",
       title: "City accounts",
-      columns: ["Seat", "Score", "Population", "Jobs", "Credits", "Arrears", "Research"],
+      columns: [
+        "Seat",
+        "Score",
+        "Population",
+        "Happiness (%)",
+        "Jobs",
+        "Credits",
+        "Arrears",
+        "Research",
+      ],
       rows: cities.map((c) => [
         c.seat,
-        display(average(c, year)),
+        c.score,
         required(s.census[c.id]).people,
+        display(required(c.averageHappiness ?? undefined)),
         c.ledger.jobs,
         display(c.cash / CREDIT),
         display(c.arrears / CREDIT),
@@ -157,6 +171,7 @@ function terminalTables(s: CityState): SpectatorBlock[] {
         "Revenue",
         "Bills",
         "Cash",
+        "Happiness (%)",
         "Score",
       ],
       rows: s.receipts.map((r) => {
@@ -176,7 +191,8 @@ function terminalTables(s: CityState): SpectatorBlock[] {
           display(l.recurring / CREDIT),
           display(l.obligations / CREDIT),
           display(r.cash / CREDIT),
-          display(r.raw / r.year / 10000),
+          display(r.averageHappiness),
+          r.score,
         ];
       }),
     },
