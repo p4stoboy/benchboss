@@ -1,8 +1,9 @@
 import type { SpectatorBlock } from "@benchboss/protocol";
 import type { checkpoint } from "./checkpoint";
+import type { CouncilRecord } from "./council";
 import { hub } from "./geometry";
 import { needNames } from "./happiness";
-import { type Asset, CREDIT, WARDS, type World, marketRent, required } from "./model";
+import { type Asset, CREDIT, type City, WARDS, type World, marketRent, required } from "./model";
 import { survey } from "./region";
 import type { Receipt } from "./resolve";
 
@@ -61,6 +62,13 @@ export interface MapPage {
   moves: Rows;
   factors: Rows;
   plans: Rows;
+  news: Rows;
+}
+
+export function contractText(contract: City["contract"]) {
+  return contract
+    ? `${contract.name} (${contract.start}–${contract.end}) · ${contract.terms}`
+    : "—";
 }
 function operating(a: Asset, year: number) {
   if (!a.condition) return false;
@@ -89,8 +97,17 @@ export function mapPage(
   { world, census }: Snapshot,
   previous?: World,
   receipts: Receipt[] = [],
+  statements: CouncilRecord["statements"] = [],
 ): MapPage {
-  const page: MapPage = { parcels: [], wards: [], cities: [], moves: [], factors: [], plans: [] };
+  const page: MapPage = {
+    parcels: [],
+    wards: [],
+    cities: [],
+    moves: [],
+    factors: [],
+    plans: [],
+    news: [],
+  };
   const { year } = world;
   for (const city of world.cities) {
     const { id, seat, assets } = city;
@@ -164,6 +181,13 @@ export function mapPage(
       city.averageHappiness === null ? "—" : Number(city.averageHappiness.toFixed(2)),
     ]);
     if (!year) continue;
+    page.news.push([
+      year,
+      seat,
+      statements.find((m) => m.from === seat)?.text ?? "",
+      city.message,
+      contractText(city.contract),
+    ]);
     page.factors.push([year, seat, ...needNames.map((need) => city.happinessPoints[need] / 100)]);
     for (const other of world.cities) {
       if (other.id === id) continue;

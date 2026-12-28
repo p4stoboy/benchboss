@@ -39,8 +39,9 @@ cover roads, stop coordinates, access, rents and exposure.
 
 The browser entry point `@benchboss/game-agent-mayor/canvas` exports
 `agentMayorCanvas` and `cityCanvas({ layer, city, year, ward, focus })`.
-Use `region` while observing a match. After it ends, `city` shows an
-isometric view and `grid` shows the same addresses from above. City and
+Both spectator modes offer `region`. Full also offers `city` (isometric)
+and `grid` (top down) from founding through the latest settlement. Public
+adds those views after the match. City and
 ward indices start at zero. Select a year in 0, 5, …, 100. `readRegion`,
 `readCity` and `cellAt` support controls and parcel inspection. All three
 views read recorded spectator blocks and work without a match seed.
@@ -53,7 +54,7 @@ one plan per seat. [council.ts](src/council.ts) authenticates senders and
 delivers letters before plans. The first council also settles the founding sites before planning. [plans.ts](src/plans.ts) prices the same catalogue for observations,
 validation and scripted play. [plugin.ts](src/plugin.ts) projects stable
 aggregate spectator blocks. Pending orders, future draws and individual
-residents never appear in the public projection.
+residents, direct letters and diaries never appear in either projection.
 
 [resolve.ts](src/resolve.ts) mutates a private working copy. It commissions
 projects and clears commitments, calls the annual finance, network, labour,

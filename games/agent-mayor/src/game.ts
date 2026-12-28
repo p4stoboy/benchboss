@@ -81,7 +81,7 @@ function acting(s: CityState, seat: SeatId) {
   const index = s.world.cities.findIndex((c) => c.seat === seat);
   return s.phase !== "terminal" && s.pending[index] === null ? index : -1;
 }
-// Shared allowlist for players and live spectators. Reveal only settled results.
+// Shared allowlist for players and Public spectators. Reveal only settled results.
 export function overview(c: City) {
   return {
     seat: c.seat,
@@ -294,7 +294,7 @@ export function makeAgentMayor(): GameModule<
       return {
         ...s,
         ...next,
-        maps: [...s.maps, mapPage(next, s.world, receipts)],
+        maps: [...s.maps, mapPage(next, s.world, receipts, s.council?.statements)],
         phase: world.year === 100 ? "terminal" : "council",
         receipts,
         pending,
