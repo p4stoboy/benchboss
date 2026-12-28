@@ -6,6 +6,7 @@ import {
   type Ward,
   type World,
   draw,
+  lettable,
   marketRent,
   required,
 } from "./model";
@@ -194,7 +195,7 @@ function locals(
   qualities: number[][],
   nextCare: Record<number, boolean>,
 ) {
-  const stock = city.wards.map(
+  const stock = city.wards.map(lettable).map(
     (ward): Stock => ({
       city,
       ward,
@@ -212,6 +213,10 @@ function locals(
     if (h.home === "none") unhoused.push(h);
     else if (h.home === "public") s.supported--;
     else s.market--;
+  }
+  for (const s of stock) {
+    s.market = Math.max(0, s.market);
+    s.supported = Math.max(0, s.supported);
   }
   // Oldest outstanding housing claims precede independent moves.
   for (const h of unhoused.sort((a, b) => b.tenure - a.tenure || a.id - b.id)) {
@@ -407,7 +412,7 @@ function adjustRents(city: City, stocks: Stock[], routes: Routes) {
     // Recount at closing. Occupied homes get utility priority. An empty
     // unconnected block cannot dilute the vacancy ratio in either direction.
     const used = occupied[ward.id] ?? 0;
-    const empty = Math.max(0, ward.servicedMarket - used);
+    const empty = Math.max(0, s.ward.servicedMarket - used);
     const supply = used + empty;
     if (empty * 100 < 5 * supply) ward.rent = Math.min(700, ward.rent + 25);
     else if (empty * 100 > 12 * supply) ward.rent = Math.max(150, ward.rent - 25);
