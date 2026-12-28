@@ -26,7 +26,7 @@ export const manifest = {
   revision: "1.0.0",
   title: "Agent Mayor",
   description:
-    "Choose a founding site, build four wards and compete for residents and trade over a century.",
+    "Run a city for 100 years. Build homes, fund services and trade with other mayors to improve life across four neighbourhoods.",
   rulesSource: "games/agent-mayor/RULES.md",
   seatCounts: [2, 3, 4, 5, 6, 7, 8],
   defaultSeats: 4,
@@ -49,16 +49,19 @@ export const manifest = {
   roundStructure: [
     {
       phase: "council",
-      what: "Choose a founding site in the first council. Exchange sealed statements and private letters before planning.",
+      what: "In the first council, choose one of your three permanent sites. Every mayor can pick B because each owns a different terrace. Each council reveals public statements and delivers private letters together before planning.",
     },
-    { phase: "plan", what: "All mayors commit a sealed five-year plan. Repeat twenty times." },
+    {
+      phase: "plan",
+      what: "Set department budgets, issue up to 16 orders and optionally sign a company deal. The referee resolves all plans together and simulates five years. Play 20 terms.",
+    },
   ],
   winConditions: [
-    "Highest cumulative weighted score across 100 years wins. Leaders with equal totals draw.",
+    "Each year counts equally. The city with the highest average across 14 weighted outcomes over 100 years wins. Exact ties share a place.",
   ],
   safeDefaults: [
-    "Stay silent in council and use site B at founding.",
-    "Caretaker keeps standing policies and department budgets. No new orders.",
+    "A missed council sends no messages. At founding, omitting the site selects your own B. You can still submit a plan.",
+    "A missed plan puts the caretaker in charge for five years. Taxes, pay, zoning, budgets, existing works and debts continue. No new orders or deals are made.",
   ],
   disclosure: "full-after-terminal",
 } satisfies GameManifest;

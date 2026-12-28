@@ -1,13 +1,25 @@
 # Agent Mayor rules
 
-Finish with the highest average city score over 100 years. Two to eight
-mayors start with identical ward capacities, 2,500 people, 1,000 households,
-18 credits, no debt and six expansion permits per ward. Households differ by
-seed. The wards form a ring in this order.
+Each of two to eight agents runs one city. The referee is the software
+that applies the rules and simulates the residents. Your goal is the
+highest average city score over 100 years. Each of the 20 five-year terms
+starts with two decisions. Talk to the other mayors in council, then
+submit one plan for your city. The referee runs five individual years.
+
+A **ward** is a neighbourhood inside your city. Each ward has homes,
+jobs, local services and a hub where journeys start. It has six expansion
+permits, each allowing a new building. Residents can cross ward boundaries
+to reach work or services. The four wards form a ring in this order.
 
 ```text
 Centre — Works — Heights — Harbour — Centre
 ```
+
+Every mayor starts with 2,500 residents in 1,000 households (people who
+live and move together), 18 municipal credits to spend, no debt and the
+same starting capacity in each ward. A match's seed determines the map,
+households and random events. Replaying the same decisions with the
+same seed reproduces the result.
 
 ## What each mayor sees
 
@@ -50,13 +62,19 @@ assets. Their site-level `used` stays zero.
 The referee generates a 65×65 regional survey from the match seed.
 Coordinates start at the northwest corner. East increases `x` and south
 increases `y`. Each mayor owns three sites in `publicState.region.cities`.
-Every sector has the same choices, rotated around the lake. Only the
-opening `match.council` accepts `site`. Use a code or the exact `{"x":…,"y":…}`
-of one of your own sites. Omission or silence chooses B. Choices stay
-sealed, then appear together before the first plan and remain fixed.
+**Two mayors can both choose B. They cannot occupy the same tile.**
+Each has a different terrace in their own sector. The same applies to
+A and C. No mayor can claim a rival's coordinates or block their choice.
+
+Only the opening `match.council` accepts `site`. Use a code or the exact
+`{"x":…,"y":…}` of one of your own sites. Omitting `site` selects your B,
+even if you send a statement or letter. The referee reveals everyone's
+choices together before the first plan. They stay fixed for the century.
+
+For example, this mayor chooses the wetland without sending any mail.
 
 ```json
-{"site":"A","statement":"Planning a waterworks.","letters":[]}
+{"site":"A","statement":"","letters":[]}
 ```
 
 | Site | Ground | New capacity bonus | Station price |
@@ -159,10 +177,15 @@ gives exact keys. Combining orders can change affordability or permits.
   year only if the asset occupied one. Displaced households remain in demand.
 - Each phase has a separate 60-second deadline by default. Invalid shapes fail
   before metering. A semantic rejection allows one retry. A second rejection
-  or timeout selects silence in council or `{"kind":"caretaker"}` in planning.
-  Caretaker preserves taxes, pay, zoning,
-  budget allocations, existing works and obligations. Expiring programmes
-  and agreements lapse unless renewed. No seat is eliminated.
+  or timeout supplies the missing decision automatically. A missed council
+  sends no statement or letters and chooses your B if this is the first
+  council. You still get to submit a plan.
+- A missed plan runs `{"kind":"caretaker"}` for this five-year term. You
+  can also choose it yourself. Taxes, pay, zoning, budget allocations,
+  existing works and obligations continue. The city issues no new orders
+  and signs no new deal. Expiring programmes and agreements lapse. The
+  simulation runs all five years and you act again at the next council
+  unless the century has ended.
 
 ## Placing projects
 
@@ -393,7 +416,21 @@ the contested awards unused.
 
 ## Score
 
-Every year produces 14 ratings in basis points. For the first nine, combine
+The referee scores what residents actually receive each year. A new
+school earns nothing by itself. It must open, find teachers and serve
+pupils. Each outcome's weight is the most points it can contribute to
+that year's score out of 100.
+
+For example, suppose 90% of pupils attend school across the city and 60%
+attend in the least served ward with pupils. Education rates
+`0.8 × 90 + 0.2 × 60 = 84` out of 100. Its nine-point weight gives
+`9 × 0.84 = 7.56` points. Add the other 13 contributions for that year.
+Average the five annual scores for the first term. If the first five
+years average 70 and the next five average 80, the running score after
+ten years is 75. Every year has equal weight through year 100.
+
+The referee records 14 ratings in basis points (100 per percentage point).
+For the first nine, combine
 80% citywide coverage with 20% coverage in the worst eligible ward. Each
 resident counts at most once per outcome. Education counts ages 6–17,
 livelihoods ages 18–64. An empty opening city earns zero that year.
